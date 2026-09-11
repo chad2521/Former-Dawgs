@@ -445,3 +445,172 @@ struct StoriesSection: View {
         }
     }
 }
+
+
+struct BlockerMatchupSection: View {
+    let dashboard: PlayerDashboard
+
+    @State private var matchup: BlockerMatchup?
+    @State private var isLoading = false
+
+    var body: some View {
+        Group {
+            if let matchup {
+                content(matchup)
+            } else if isLoading {
+                EmptyView()
+            } else {
+                EmptyView()
+            }
+        }
+        .task(id: dashboard.catalogEntry.id) {
+            await loadMatchup()
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ matchup: BlockerMatchup) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(
+                title: matchup.sectionTitle,
+                systemImage: matchup.youreTheGuy ? "crown.fill" : "person.line.dotted.person.fill"
+            )
+
+            Text(matchup.sectionSubtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if matchup.youreTheGuy, matchup.blockerCard == nil {
+                youreTheGuyBanner(matchup)
+            } else if let blocker = matchup.blockerCard {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        blockerCardView(matchup.dawgCard, badge: "Dawg", emphasize: matchup.youreTheGuy)
+                        blockerCardView(blocker, badge: matchup.youreTheGuy ? "Depth" : "Ahead", emphasize: !matchup.youreTheGuy)
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        blockerCardView(matchup.dawgCard, badge: "Dawg", emphasize: matchup.youreTheGuy)
+                        blockerCardView(blocker, badge: matchup.youreTheGuy ? "Depth" : "Ahead", emphasize: !matchup.youreTheGuy)
+                    }
+                }
+
+                if let rows = comparisonRows(dawg: matchup.dawgCard, blocker: blocker), !rows.isEmpty {
+                    VStack(spacing: 8) {
+                        ForEach(rows, id: \.label) { row in
+                            HStack {
+                                Text(row.dawgValue)
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(row.label)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 44)
+                                Text(row.blockerValue)
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color(.secondarySystemGroupedBackground))
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func youreTheGuyBanner(_ matchup: BlockerMatchup) -> some View {
+        HStack(spacing: 12) {
+            PlayerHeadshotImage(
+                url: matchup.dawgCard.headshotURL,
+                initials: matchup.dawgCard.initials,
+                accessibilityLabel: "\(matchup.dawgCard.fullName) headshot",
+                size: 56
+            )
+            VStack(alignment: .leading, spacing: 4) {
+                Text(matchup.dawgCard.fullName)
+                    .font(.headline)
+                Text("No one ahead at \(matchup.positionLabel) on the \(matchup.franchiseName) active roster.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.msMaroon.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func blockerCardView(_ card: BlockerPlayerCard, badge: String, emphasize: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                PlayerHeadshotImage(
+                    url: card.headshotURL,
+                    initials: card.initials,
+                    accessibilityLabel: "\(card.fullName) headshot",
+                    size: 48
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(badge.uppercased())
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(emphasize ? Color.msMaroonText : .secondary)
+                    Text(card.fullName)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                    Text("\(card.positionAbbreviation) · \(card.levelLabel)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(card.teamName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(emphasize ? Color.msMaroon.opacity(0.55) : Color.clear, lineWidth: 1.5)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private struct ComparisonRow {
+        let label: String
+        let dawgValue: String
+        let blockerValue: String
+    }
+
+    private func comparisonRows(dawg: BlockerPlayerCard, blocker: BlockerPlayerCard) -> [ComparisonRow]? {
+        let isPitcher = dawg.isPitcher || blocker.isPitcher
+        let d = dawg.seasonStat
+        let b = blocker.seasonStat
+        guard d != nil || b != nil else { return nil }
+
+        if isPitcher {
+            return [
+                .init(label: "ERA", dawgValue: d?.era ?? "—", blockerValue: b?.era ?? "—"),
+                .init(label: "WHIP", dawgValue: d?.whip ?? "—", blockerValue: b?.whip ?? "—"),
+                .init(label: "IP", dawgValue: d?.inningsPitched ?? "—", blockerValue: b?.inningsPitched ?? "—"),
+                .init(label: "K", dawgValue: (d?.strikeOuts).display, blockerValue: (b?.strikeOuts).display)
+            ]
+        }
+        return [
+            .init(label: "AVG", dawgValue: d?.avg ?? "—", blockerValue: b?.avg ?? "—"),
+            .init(label: "OPS", dawgValue: d?.ops ?? "—", blockerValue: b?.ops ?? "—"),
+            .init(label: "HR", dawgValue: (d?.homeRuns).display, blockerValue: (b?.homeRuns).display),
+            .init(label: "RBI", dawgValue: (d?.rbi).display, blockerValue: (b?.rbi).display)
+        ]
+    }
+
+    private func loadMatchup() async {
+        isLoading = true
+        defer { isLoading = false }
+        matchup = await BlockerMatchupService().matchup(for: dashboard)
+    }
+}

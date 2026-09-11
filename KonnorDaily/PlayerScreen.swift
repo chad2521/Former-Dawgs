@@ -134,6 +134,7 @@ struct PlayerScreen: View {
                     spacing: 18
                 ) {
                     StatsSection(dashboard: dashboard)
+                    BlockerMatchupSection(dashboard: dashboard)
                     CareerTimelineSection(dashboard: dashboard)
                     RecentGameLogsSection(dashboard: dashboard)
                     HighlightsSection(player: dashboard.catalogEntry, videos: dashboard.videos)
@@ -141,6 +142,7 @@ struct PlayerScreen: View {
                 }
             } else {
                 StatsSection(dashboard: dashboard)
+                BlockerMatchupSection(dashboard: dashboard)
                 CareerTimelineSection(dashboard: dashboard)
                 RecentGameLogsSection(dashboard: dashboard)
                 HighlightsSection(player: dashboard.catalogEntry, videos: dashboard.videos)

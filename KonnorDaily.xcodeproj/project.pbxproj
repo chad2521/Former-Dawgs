@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7EBM0012A12000100000001 /* BlockerMatchupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBM0012A120001000000A1 /* BlockerMatchupService.swift */; };
 		1A2B3C4D5E6F708190A0B0C1 /* KonnorDailyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F708190A0B0A1 /* KonnorDailyApp.swift */; };
 		1A2B3C4D5E6F708190A0B0C2 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F708190A0B0A2 /* ContentView.swift */; };
 		1A2B3C4D5E6F708190A0B0C3 /* PlayerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F708190A0B0A3 /* PlayerModels.swift */; };
@@ -113,6 +114,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		7EBM0012A120001000000A1 /* BlockerMatchupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockerMatchupService.swift; sourceTree = "<group>"; };
 		1A2B3C4D5E6F708190A0B001 /* KonnorDaily.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KonnorDaily.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A2B3C4D5E6F708190A0B0A1 /* KonnorDailyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KonnorDailyApp.swift; sourceTree = "<group>"; };
 		1A2B3C4D5E6F708190A0B0A2 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -230,6 +232,7 @@
 				1A2B3C4D5E6F708190A0B0A2 /* ContentView.swift */,
 				1A2B3C4D5E6F708190A0B0A3 /* PlayerModels.swift */,
 				1A2B3C4D5E6F708190A0B0A4 /* PlayerService.swift */,
+				7EBM0012A120001000000A1 /* BlockerMatchupService.swift */,
 				1A2B3C4D5E6F708190A0B0A5 /* StoriesService.swift */,
 				1A2B3C4D5E6F708190A0B0A6 /* DashboardViewModel.swift */,
 				1A2B3C4D5E6F708190A0B0A7 /* Info.plist */,
@@ -492,6 +495,7 @@
 				7EC87A642FEB784200AE0200 /* DraftWatcher.swift in Sources */,
 				7E4732722FB4A430003CB8BE /* PlayerSelectorView.swift in Sources */,
 				1A2B3C4D5E6F708190A0B0C4 /* PlayerService.swift in Sources */,
+				7EBM0012A12000100000001 /* BlockerMatchupService.swift in Sources */,
 				7E47327C2FB4A438003CB8BE /* TriviaScreen.swift in Sources */,
 				1A2B3C4D5E6F708190A0B0C5 /* StoriesService.swift in Sources */,
 				7E4732782FB4A436003CB8BE /* HomeScreen.swift in Sources */,
