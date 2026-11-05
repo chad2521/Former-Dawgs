@@ -135,6 +135,7 @@ struct PlayerScreen: View {
                 ) {
                     StatsSection(dashboard: dashboard)
                     BlockerMatchupSection(dashboard: dashboard)
+                    SpringTrainingPlayerSection(dashboard: dashboard)
                     CareerTimelineSection(dashboard: dashboard)
                     RecentGameLogsSection(dashboard: dashboard)
                     HighlightsSection(player: dashboard.catalogEntry, videos: dashboard.videos)
@@ -143,6 +144,7 @@ struct PlayerScreen: View {
             } else {
                 StatsSection(dashboard: dashboard)
                 BlockerMatchupSection(dashboard: dashboard)
+                SpringTrainingPlayerSection(dashboard: dashboard)
                 CareerTimelineSection(dashboard: dashboard)
                 RecentGameLogsSection(dashboard: dashboard)
                 HighlightsSection(player: dashboard.catalogEntry, videos: dashboard.videos)

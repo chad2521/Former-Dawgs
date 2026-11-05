@@ -189,6 +189,10 @@ struct HomeScreen: View {
 
     @ViewBuilder
     private func homeContent(summary: FormerDawgsHomeSummary, usesMultiColumn: Bool) -> some View {
+        if SpringTrainingService.isSpringWindow() {
+            SpringTrainingHomeCard(onSelectPlayer: onSelectPlayer)
+        }
+
         HomeLiveGamesSection(
             scoreboard: summary.tonightScoreboard,
             favoritePlayerIDs: favoritePlayerIDs,
@@ -241,6 +245,11 @@ struct HomeScreen: View {
             comparePlayerBID: $comparePlayerBID,
             dashboards: summary.comparisonOptions
         )
+
+        // Always-available entry (also lets the tracker be tested off-season).
+        if !SpringTrainingService.isSpringWindow() {
+            SpringTrainingHomeCard(onSelectPlayer: onSelectPlayer)
+        }
     }
 
     private var dailyTriviaButton: some View {
