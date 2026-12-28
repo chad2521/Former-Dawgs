@@ -121,7 +121,7 @@ struct CowbellSceneView: UIViewRepresentable {
     var ringToken: Int
 
     func makeUIView(context: Context) -> SCNView {
-        let view = SCNView()
+        let view = CowbellFittingSCNView()
         view.scene = CowbellSceneBuilder.makeScene()
         view.backgroundColor = .clear
         view.allowsCameraControl = true
@@ -144,6 +144,35 @@ struct CowbellSceneView: UIViewRepresentable {
     final class Coordinator {
         var sceneView: SCNView?
         var lastRingToken = 0
+    }
+}
+
+/// SCNView that keeps the whole cowbell (handle through base) in frame as the
+/// view changes size, e.g. when iPhone Duo folds or unfolds, or in Split View.
+/// The camera's vertical field of view is fixed, so a short, wide viewport
+/// crops the top and bottom of the bell. Pulling the camera back in proportion
+/// to how short the view is keeps the framing consistent.
+final class CowbellFittingSCNView: SCNView {
+    static let baseDistance: Float = 4.1
+    /// Viewport aspect (width / height) the base camera distance was framed for.
+    static let referenceAspect: CGFloat = 0.95
+    private var lastFittedSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != lastFittedSize, bounds.width > 1, bounds.height > 1 else { return }
+        lastFittedSize = bounds.size
+        fitCamera()
+    }
+
+    private func fitCamera() {
+        guard let cameraNode = pointOfView ?? scene?.rootNode.childNodes.first(where: { $0.camera != nil }) else { return }
+        cameraNode.camera?.projectionDirection = .vertical
+        let aspect = bounds.width / bounds.height
+        let factor = Float(max(1, aspect / Self.referenceAspect))
+        let scale = min(factor, 2.4)
+        cameraNode.position = SCNVector3(0.65 * scale, 0.55 * scale, Self.baseDistance * scale)
+        cameraNode.look(at: SCNVector3(0, 0.20, 0))
     }
 }
 

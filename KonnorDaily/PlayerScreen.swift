@@ -172,46 +172,68 @@ struct PlayerScreen: View {
     private func playerHeader(isLandscape: Bool, isWidePortrait: Bool) -> some View {
         let headshotSize: CGFloat = isWidePortrait ? 96 : (isLandscape ? 84 : 92)
 
-        return HStack(alignment: .top, spacing: 16) {
-            PlayerHeadshotImage(
-                url: selectedPlayer.headshotURL,
-                initials: selectedPlayer.initials,
-                accessibilityLabel: "\(selectedPlayer.displayName) headshot",
-                size: headshotSize
-            )
+        let nameSize: CGFloat = isWidePortrait ? 32 : (isLandscape ? 30 : 34)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(viewModel.dashboard?.name ?? selectedPlayer.displayName)
-                    .font(.system(size: isWidePortrait ? 32 : (isLandscape ? 30 : 34), weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.75)
-                Text(viewModel.dashboard?.teamLine ?? selectedPlayer.role)
-                    .font(.headline)
-                    .foregroundStyle(.white.opacity(0.82))
-                Text(viewModel.dashboard?.msuLine ?? selectedPlayer.fallbackLine)
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.82))
+        let details = VStack(alignment: .leading, spacing: 8) {
+            Text(viewModel.dashboard?.name ?? selectedPlayer.displayName)
+                .font(.system(size: nameSize, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+                // Never break a name mid-word when the card gets narrow.
+                .allowsTightening(true)
+            Text(viewModel.dashboard?.teamLine ?? selectedPlayer.role)
+                .font(.headline)
+                .foregroundStyle(.white.opacity(0.82))
+            Text(viewModel.dashboard?.msuLine ?? selectedPlayer.fallbackLine)
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.82))
 
-                if let lastUpdated = viewModel.lastUpdated {
-                    Label {
-                        Text(viewModel.isShowingCachedData
-                             ? "Offline · saved \(lastUpdated.formatted(date: .omitted, time: .shortened))"
-                             : "Updated \(lastUpdated.formatted(date: .omitted, time: .shortened))")
-                    } icon: {
-                        Image(systemName: viewModel.isShowingCachedData ? "wifi.slash" : "checkmark.circle")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.72))
+            if let lastUpdated = viewModel.lastUpdated {
+                Label {
+                    Text(viewModel.isShowingCachedData
+                         ? "Offline · saved \(lastUpdated.formatted(date: .omitted, time: .shortened))"
+                         : "Updated \(lastUpdated.formatted(date: .omitted, time: .shortened))")
+                } icon: {
+                    Image(systemName: viewModel.isShowingCachedData ? "wifi.slash" : "checkmark.circle")
                 }
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.72))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .layoutPriority(1)
+
+        let headshot = PlayerHeadshotImage(
+            url: selectedPlayer.headshotURL,
+            initials: selectedPlayer.initials,
+            accessibilityLabel: "\(selectedPlayer.displayName) headshot",
+            size: headshotSize
+        )
+
+        let logo: RemoteLogoImage? = selectedPlayer.teamLogoURL.map {
+            RemoteLogoImage(
+                url: $0,
+                accessibilityLabel: "\(selectedPlayer.displayName) team logo",
+                height: 64
+            )
+        }
+
+        // On narrow widths (iPhone Duo outer display, Split View) the team logo
+        // moves under the name instead of squeezing it until words break apart.
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 16) {
+                headshot
+                details
+                if let logo { logo }
             }
 
-            Spacer(minLength: 0)
-
-            if let teamLogoURL = selectedPlayer.teamLogoURL {
-                RemoteLogoImage(
-                    url: teamLogoURL,
-                    accessibilityLabel: "\(selectedPlayer.displayName) team logo",
-                    height: 64
-                )
+            HStack(alignment: .top, spacing: 16) {
+                headshot
+                VStack(alignment: .leading, spacing: 12) {
+                    details
+                    if let logo { logo }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

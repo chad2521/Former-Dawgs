@@ -54,8 +54,16 @@ struct SpringTrainingScreen: View {
                     if rows.isEmpty {
                         emptyState("No Dawgs in this group yet.")
                     } else {
-                        ForEach(rows) { entry in
-                            SpringDawgRow(entry: entry) { onSelectPlayer(entry.catalogEntry) }
+                        // One column on phones and the Duo outer display; two or more
+                        // columns once the window is wide (Duo inner display, iPad).
+                        LazyVGrid(
+                            columns: [GridItem(.adaptive(minimum: 330), spacing: 12, alignment: .top)],
+                            alignment: .leading,
+                            spacing: 12
+                        ) {
+                            ForEach(rows) { entry in
+                                SpringDawgRow(entry: entry) { onSelectPlayer(entry.catalogEntry) }
+                            }
                         }
                     }
                 } else if viewModel.isLoading {
@@ -67,6 +75,8 @@ struct SpringTrainingScreen: View {
                 }
             }
             .padding(20)
+            .frame(maxWidth: 1100)
+            .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Spring Training")
