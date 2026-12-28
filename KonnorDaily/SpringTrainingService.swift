@@ -5,12 +5,14 @@ enum SpringCampStatus: String, Codable {
     case majorLeague40Man
     case nonRosterInvite
     case minorLeague
+    case notConfirmed
 
     var label: String {
         switch self {
         case .majorLeague40Man: return "Big-League Camp · 40-Man"
         case .nonRosterInvite: return "Non-Roster Invite"
         case .minorLeague: return "Minor-League Camp"
+        case .notConfirmed: return "Camp Status Not Confirmed"
         }
     }
 
@@ -19,6 +21,7 @@ enum SpringCampStatus: String, Codable {
         case .majorLeague40Man: return "40-Man"
         case .nonRosterInvite: return "NRI"
         case .minorLeague: return "MiLB Camp"
+        case .notConfirmed: return "TBD"
         }
     }
 
@@ -27,6 +30,7 @@ enum SpringCampStatus: String, Codable {
         case .majorLeague40Man: return "star.circle.fill"
         case .nonRosterInvite: return "envelope.open.fill"
         case .minorLeague: return "figure.baseball"
+        case .notConfirmed: return "questionmark.circle"
         }
     }
 
@@ -35,7 +39,25 @@ enum SpringCampStatus: String, Codable {
         case .majorLeague40Man: return 0
         case .nonRosterInvite: return 1
         case .minorLeague: return 2
+        case .notConfirmed: return 3
         }
+    }
+
+    /// Classify the current camp from its roster and dated moves, never last year's stats.
+    static func resolve(isOnFortyMan: Bool, transactions: [SpringTransaction], season: Int) -> Self {
+        if isOnFortyMan { return .majorLeague40Man }
+        for transaction in SpringTransaction.inSeason(transactions, season: season) {
+            let description = transaction.description.lowercased()
+            if (description.contains("reassigned") || description.contains("optioned")),
+               (description.contains("minor league") || description.contains("minor-league") || description.contains("minors")) {
+                return .minorLeague
+            }
+            if description.contains("invited") || description.contains("non-roster invite") || description.contains("non roster invite") {
+                return .nonRosterInvite
+            }
+        }
+        // A missing roster/invite feed is not evidence of a minor-league assignment.
+        return .notConfirmed
     }
 }
 
@@ -44,6 +66,11 @@ struct SpringTransaction: Codable, Identifiable, Hashable {
     let date: String
     let typeDesc: String
     let description: String
+
+    static func inSeason(_ transactions: [Self], season: Int) -> [Self] {
+        transactions.filter { $0.date.hasPrefix("\(season)-") }
+            .sorted { $0.date > $1.date }
+    }
 
     var displayDate: String {
         let parser = DateFormatter()
@@ -96,7 +123,7 @@ struct SpringDawgEntry: Codable, Identifiable {
 }
 
 struct SpringTrainingReport: Codable {
-    /// Season the stats/transactions belong to.
+    /// Season the displayed stats belong to; transactions always use upcomingSeason.
     let statsSeason: Int
     /// The spring we're heading into (or in).
     let upcomingSeason: Int
@@ -174,14 +201,6 @@ struct SpringTrainingService {
 
     func report(forceRefresh: Bool = false) async -> SpringTrainingReport? {
         let players = PlayerCatalog.players.filter { !PlayerCatalog.excludedPlayerIDs.contains($0.id) }
-        let cacheKey = "spring-training-report-v1"
-
-        if !forceRefresh,
-           let cached = OfflineCache.load(SpringTrainingReport.self, forKey: cacheKey),
-           Date().timeIntervalSince(cached.savedAt) < reportTTL {
-            return cached.value
-        }
-
         let now = Date()
         let year = Calendar.current.component(.year, from: now)
         let thisWindow = await window(for: year, forceRefresh: forceRefresh)
@@ -189,29 +208,39 @@ struct SpringTrainingService {
         let upcoming = (opener.map { now < $0.addingTimeInterval(24 * 60 * 60) } ?? (Calendar.current.component(.month, from: now) <= 3))
             ? year : year + 1
         let upcomingWindow = upcoming == year ? thisWindow : await window(for: upcoming, forceRefresh: forceRefresh)
+        // Invalidate legacy reports that may contain last year's camp transactions.
+        let cacheKey = "spring-training-report-v2-\(upcoming)"
+        if !forceRefresh,
+           let cached = OfflineCache.load(SpringTrainingReport.self, forKey: cacheKey),
+           Date().timeIntervalSince(cached.savedAt) < reportTTL {
+            return cached.value
+        }
 
         do {
+            let ids = players.map(\.id)
+            let currentPeople = try await fetchPeople(ids: ids, season: upcoming)
             var statsSeason = upcoming
-            var people = try await fetchPeople(ids: players.map(\.id), season: upcoming)
-            let anyStats = people.contains { !($0.stats ?? []).isEmpty }
+            var statsPeople = currentPeople
             var isLastSpring = false
-            if !anyStats {
+            if !Self.hasPlayedSpringGames(currentPeople),
+               let historicalPeople = try? await fetchPeople(ids: ids, season: upcoming - 1),
+               Self.hasPlayedSpringGames(historicalPeople) {
                 statsSeason = upcoming - 1
                 isLastSpring = true
-                people = try await fetchPeople(ids: players.map(\.id), season: statsSeason)
+                statsPeople = historicalPeople
             }
 
-            let statsWindow = statsSeason == upcoming ? upcomingWindow : await window(for: statsSeason, forceRefresh: forceRefresh)
+            // Roster status and transactions belong to this camp, even before games begin.
             let transactionsByPlayer = await fetchTransactions(
-                window: statsWindow,
-                season: statsSeason,
+                window: upcomingWindow,
+                season: upcoming,
                 playerIDs: Set(players.map(\.id)),
                 forceRefresh: forceRefresh
             )
 
             // Org per player: parent org of current team, else the MLB club itself, else spring split team.
             var orgByPlayer: [Int: (id: Int, name: String)] = [:]
-            for person in people {
+            for person in currentPeople {
                 if let team = person.currentTeam {
                     let orgID = team.parentOrgId ?? team.id
                     let name = TeamLogoCatalog.franchiseName(forTeamID: orgID) ?? (team.parentOrgId == nil ? team.name : nil)
@@ -226,7 +255,7 @@ struct SpringTrainingService {
             }
 
             let fortyMan = await fetchFortyManIDs(orgIDs: Set(orgByPlayer.values.map(\.id)), forceRefresh: forceRefresh)
-            let peopleByID = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let peopleByID = Dictionary(statsPeople.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
             let entries: [SpringDawgEntry] = players.map { player in
                 let person = peopleByID[player.id]
@@ -235,23 +264,19 @@ struct SpringTrainingService {
                 let split = person?.stats?
                     .first { $0.group?.displayName == groupName }?
                     .splits?.first
-                let txns = transactionsByPlayer[player.id] ?? []
+                let txns = SpringTransaction.inSeason(transactionsByPlayer[player.id] ?? [], season: upcoming)
                 let org = orgByPlayer[player.id]
-
-                let status: SpringCampStatus
-                if fortyMan.contains(player.id) {
-                    status = .majorLeague40Man
-                } else if txns.contains(where: { Self.isInvite($0.description) }) {
-                    status = .nonRosterInvite
-                } else {
-                    status = .minorLeague
-                }
+                let status = SpringCampStatus.resolve(
+                    isOnFortyMan: fortyMan.contains(player.id),
+                    transactions: txns,
+                    season: upcoming
+                )
 
                 return SpringDawgEntry(
                     playerID: player.id,
                     isPitcher: isPitcher,
                     campStatus: status,
-                    orgName: org?.name ?? split?.team?.name,
+                    orgName: org?.name,
                     orgID: org?.id,
                     springStat: split?.stat,
                     transactions: txns
@@ -280,9 +305,16 @@ struct SpringTrainingService {
         }
     }
 
-    private static func isInvite(_ description: String) -> Bool {
-        let lower = description.lowercased()
-        return lower.contains("invited") || lower.contains("non-roster")
+    private static func hasPlayedSpringGames(_ people: [PeopleResponse.Person]) -> Bool {
+        people.contains { person in
+            (person.stats ?? []).contains { bundle in
+                (bundle.splits ?? []).contains { split in
+                    (split.stat.gamesPlayed ?? 0) > 0 ||
+                    (split.stat.atBats ?? 0) > 0 ||
+                    (Double(split.stat.inningsPitched ?? "") ?? 0) > 0
+                }
+            }
+        }
     }
 
     // MARK: - Seasons
@@ -421,14 +453,14 @@ struct SpringTrainingService {
         playerIDs: Set<Int>,
         forceRefresh: Bool
     ) async -> [Int: [SpringTransaction]] {
-        let key = "spring-transactions-\(season)"
+        let key = "spring-transactions-v2-\(season)"
         if !forceRefresh, let cached = OfflineCache.load(CachedTransactions.self, forKey: key),
            Date().timeIntervalSince(cached.savedAt) < reportTTL {
             return decode(cached.value)
         }
 
         // Camp invites go out in January; cuts run through Opening Day.
-        let start = "\(season)-01-15"
+        let start = "\(season)-01-01"
         let end = window?.regularSeasonStartDate ?? "\(season)-03-31"
         guard let url = URL(string: "\(base)/transactions?startDate=\(start)&endDate=\(end)&sportId=1") else { return [:] }
 
@@ -442,7 +474,10 @@ struct SpringTrainingService {
                       let date = txn.date else { continue }
                 let type = txn.typeDesc ?? ""
                 // Skip noisy status-only rows.
-                if type == "Status Change", !desc.lowercased().contains("reassigned") { continue }
+                let lower = desc.lowercased()
+                if type == "Status Change",
+                   !lower.contains("reassigned"), !lower.contains("optioned"),
+                   !lower.contains("invited"), !lower.contains("non-roster"), !lower.contains("non roster") { continue }
                 byPlayer[String(pid), default: []].append(
                     SpringTransaction(id: txn.id, date: date, typeDesc: type, description: desc)
                 )

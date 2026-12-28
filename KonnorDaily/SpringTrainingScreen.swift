@@ -28,6 +28,7 @@ struct SpringTrainingScreen: View {
         case fortyMan = "40-Man"
         case nri = "NRI"
         case minors = "MiLB"
+        case unconfirmed = "TBD"
         var id: String { rawValue }
 
         func includes(_ status: SpringCampStatus) -> Bool {
@@ -36,6 +37,7 @@ struct SpringTrainingScreen: View {
             case .fortyMan: return status == .majorLeague40Man
             case .nri: return status == .nonRosterInvite
             case .minors: return status == .minorLeague
+            case .unconfirmed: return status == .notConfirmed
             }
         }
     }
@@ -90,7 +92,7 @@ struct SpringTrainingScreen: View {
             Label(report.headline, systemImage: "sun.max.fill")
                 .font(.title3.weight(.bold))
             if report.isLastSpring {
-                Text("Spring \(report.upcomingSeason) stats aren't out yet. Showing last spring's lines; camp status reflects current 40-man rosters.")
+                Text("Showing last spring’s stats. Camp status and moves are for Spring \(report.upcomingSeason); unconfirmed players are marked TBD.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -104,6 +106,7 @@ struct SpringTrainingScreen: View {
                 countPill("40-Man", counts[.majorLeague40Man] ?? 0)
                 countPill("NRI", counts[.nonRosterInvite] ?? 0)
                 countPill("MiLB", counts[.minorLeague] ?? 0)
+                countPill("TBD", counts[.notConfirmed] ?? 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,6 +192,7 @@ struct SpringCampBadge: View {
         case .majorLeague40Man: return .green
         case .nonRosterInvite: return .orange
         case .minorLeague: return .gray
+        case .notConfirmed: return .secondary
         }
     }
 }
@@ -214,6 +218,11 @@ struct SpringTrainingHomeCard: View {
                 if isSpring, let report {
                     if let countdown = report.countdownText {
                         Text(countdown).font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                    }
+                    if report.isLastSpring {
+                        Text(report.headline)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
                     }
                     let top = report.entries.filter(\.hasStats).prefix(3)
                     if top.isEmpty {
@@ -275,7 +284,7 @@ struct SpringTrainingPlayerSection: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         if isLastSpring {
-                            Text("Showing last spring until new spring games are played.")
+                            Text("Stats are from last spring; camp status and moves are for the upcoming spring.")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         ForEach(entry.transactions.prefix(3)) { txn in
