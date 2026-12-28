@@ -1,185 +1,163 @@
-import MapKit
 import SwiftUI
+import UIKit
 
-/// Real-world cinematic intro over Dudy Noble Field (Polk–DeMent Stadium), Starkville.
-/// Note: Davis Wade (football) sits ~0.4 mi south — do NOT use those coords.
-enum DudyNobleField {
-    /// Baseball diamond center — Wikipedia / USGS landmark for Dudy Noble Field.
-    /// 33°27′46″N 88°47′40″W → 33.4628, -88.7944
-    static let coordinate = CLLocationCoordinate2D(latitude: 33.4628, longitude: -88.7944)
-    static let name = "Dudy Noble Field"
-    static let subtitle = "Polk–DeMent Stadium · Home of Bulldog Baseball"
-}
-
-/// Immersive 3D satellite flyover used as the Former Dawgs home landing.
+/// Static maroon-and-white Home header. Replaces the animated satellite flyover
+/// of Dudy Noble Field. Sized by its content and laid out inside the safe area,
+/// so it stays clear of the vertical status bar and controls on iPhone Duo.
+///
+/// The name `StadiumFlyoverHero` is kept so the Xcode project file (which has
+/// unrelated uncommitted edits) does not need to change.
 struct StadiumFlyoverHero: View {
-    var height: CGFloat = 480
+    /// Unused. Kept so existing call sites keep compiling.
+    var height: CGFloat = 0
     var tonightLiveCount: Int = 0
     var activeTodayCount: Int = 0
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Start looking in from left-field / outfield so the diamond and LF lounge read clearly.
-    @State private var heading: Double = 135
-    @State private var distance: Double = 720
-    @State private var pitch: Double = 58
-    @State private var titleVisible = false
-    @State private var orbitTask: Task<Void, Never>?
-    @State private var mapPosition: MapCameraPosition = .camera(
-        MapCamera(
-            centerCoordinate: DudyNobleField.coordinate,
-            distance: 720,
-            heading: 135,
-            pitch: 58
-        )
-    )
-
     var body: some View {
-        ZStack(alignment: .bottom) {
-            mapLayer
-            vignette
-            brandingOverlay
-        }
-        .frame(height: height)
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.1)) {
-                titleVisible = true
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 18) {
+                titleBlock
+                Spacer(minLength: 12)
+                scriptLogo(height: 64)
             }
-            startOrbitIfNeeded()
+            // Narrow windows (Duo outer display, Split View): tuck a small logo
+            // into the top-trailing corner so the title keeps the full width.
+            titleBlock
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .topTrailing) {
+                    scriptLogo(height: 30)
+                }
         }
-        .onDisappear {
-            orbitTask?.cancel()
-            orbitTask = nil
-        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(background)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+        )
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Flyover of Dudy Noble Field, home of Mississippi State baseball. Former Dawgs, State to the Show.")
+        .accessibilityLabel(accessibilityText)
     }
 
-    private var mapLayer: some View {
-        Map(position: $mapPosition) {
-            Annotation(DudyNobleField.name, coordinate: DudyNobleField.coordinate, anchor: .bottom) {
-                Image(systemName: "baseball.diamond.bases")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(8)
-                    .background(Color.msMaroon, in: Circle())
-                    .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("HAIL STATE")
+                .font(.caption.weight(.heavy))
+                .tracking(3)
+                .foregroundStyle(.white.opacity(0.78))
+
+            Text("Former Dawgs")
+                .font(.system(size: 34, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Text("State to the Show")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.9))
+
+            if activeTodayCount > 0 || tonightLiveCount > 0 {
+                HStack(spacing: 8) {
+                    if activeTodayCount > 0 {
+                        chip("\(activeTodayCount) active today", systemImage: "calendar")
+                    }
+                    if tonightLiveCount > 0 {
+                        chip("\(tonightLiveCount) LIVE", systemImage: "dot.radiowaves.left.and.right")
+                    }
+                }
+                .padding(.top, 6)
             }
         }
-        .mapStyle(.imagery(elevation: .realistic))
-        .disabled(true)
     }
 
-    private var vignette: some View {
+    private var background: some View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color.black.opacity(0.55),
-                    Color.black.opacity(0.12),
-                    Color.black.opacity(0.22),
-                    Color.black.opacity(0.78)
+                    Color(red: 0.50, green: 0.06, blue: 0.15),
+                    Color.msMaroon,
+                    Color(red: 0.24, green: 0.02, blue: 0.07)
                 ],
-                startPoint: .top,
-                endPoint: .bottom
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
-
-            LinearGradient(
-                colors: [Color.clear, Color.msMaroon.opacity(0.5)],
-                startPoint: .center,
-                endPoint: .bottom
+            // Soft highlight so the flat maroon doesn't look dull.
+            RadialGradient(
+                colors: [Color.white.opacity(0.14), Color.clear],
+                center: .topTrailing,
+                startRadius: 0,
+                endRadius: 320
             )
         }
-        .allowsHitTesting(false)
     }
 
-    private var brandingOverlay: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Spacer(minLength: 0)
-
-            Text("HAIL STATE")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .tracking(4)
-                .foregroundStyle(.white.opacity(0.8))
-                .opacity(titleVisible ? 1 : 0)
-                .offset(y: titleVisible ? 0 : 12)
-
-            Text("Former Dawgs")
-                .font(.system(size: 40, weight: .black, design: .rounded))
+    @ViewBuilder
+    private func scriptLogo(height: CGFloat) -> some View {
+        if let image = Self.scriptImage {
+            Image(uiImage: image)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.45), radius: 8, y: 3)
-                .opacity(titleVisible ? 1 : 0)
-                .offset(y: titleVisible ? 0 : 16)
-
-            Text("State to the Show")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.92))
-                .opacity(titleVisible ? 1 : 0)
-                .offset(y: titleVisible ? 0 : 12)
-
-            Text(DudyNobleField.subtitle)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.white.opacity(0.72))
-                .opacity(titleVisible ? 1 : 0)
-
-            HStack(spacing: 8) {
-                if activeTodayCount > 0 {
-                    heroChip("\(activeTodayCount) active today", systemImage: "calendar")
-                }
-                if tonightLiveCount > 0 {
-                    heroChip("\(tonightLiveCount) LIVE", systemImage: "dot.radiowaves.left.and.right")
-                }
-                heroChip("Dudy Noble", systemImage: "mappin.and.ellipse")
-            }
-            .opacity(titleVisible ? 1 : 0)
-            .padding(.top, 4)
+                .frame(height: height)
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 22)
-        .padding(.bottom, 28)
     }
 
-    private func heroChip(_ text: String, systemImage: String) -> some View {
+    /// The bundled script PNG has a lot of transparent padding, which makes the
+    /// logo look tiny and faint inside its frame. Crop to the visible artwork.
+    private static let scriptImage: UIImage? = {
+        let url = Bundle.main.url(forResource: "state_script", withExtension: "png")
+            ?? Bundle.main.url(forResource: "state_script", withExtension: "png", subdirectory: "Resources")
+        guard let image = url.flatMap({ UIImage(contentsOfFile: $0.path) }) else { return nil }
+        return image.croppedToVisibleContent() ?? image
+    }()
+
+    private func chip(_ text: String, systemImage: String) -> some View {
         Label(text, systemImage: systemImage)
             .font(.caption.weight(.bold))
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(.ultraThinMaterial, in: Capsule())
+            .background(Color.white.opacity(0.16), in: Capsule())
             .foregroundStyle(.white)
     }
 
-    private func applyCamera() {
-        mapPosition = .camera(
-            MapCamera(
-                centerCoordinate: DudyNobleField.coordinate,
-                distance: distance,
-                heading: heading,
-                pitch: pitch
-            )
-        )
+    private var accessibilityText: String {
+        var parts = ["Former Dawgs. Hail State. State to the Show."]
+        if activeTodayCount > 0 { parts.append("\(activeTodayCount) active today.") }
+        if tonightLiveCount > 0 { parts.append("\(tonightLiveCount) live now.") }
+        return parts.joined(separator: " ")
     }
+}
 
-    private func startOrbitIfNeeded() {
-        orbitTask?.cancel()
-        if reduceMotion {
-            // Static elevated view of the baseball diamond (not the football bowl).
-            heading = 145
-            distance = 850
-            pitch = 55
-            applyCamera()
-            return
-        }
-
-        applyCamera()
-        orbitTask = Task { @MainActor in
-            var t = 0.0
-            while !Task.isCancelled {
-                t += 0.02
-                // Tight orbit around the diamond — stay close enough to read baseball layout.
-                heading = (heading + 0.28).truncatingRemainder(dividingBy: 360)
-                distance = 680 + sin(t * 0.5) * 90
-                pitch = 54 + cos(t * 0.35) * 6
-                applyCamera()
-                try? await Task.sleep(for: .milliseconds(40))
+private extension UIImage {
+    /// Returns a copy trimmed to the non-transparent pixels, or nil if it can't be computed.
+    func croppedToVisibleContent(alphaThreshold: UInt8 = 12) -> UIImage? {
+        guard let cg = cgImage else { return nil }
+        let width = cg.width, height = cg.height
+        guard width > 0, height > 0 else { return nil }
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        guard let ctx = CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+        ) else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var minX = width, minY = height, maxX = -1, maxY = -1
+        for y in 0..<height {
+            for x in 0..<width where pixels[y * width + x] > alphaThreshold {
+                if x < minX { minX = x }
+                if x > maxX { maxX = x }
+                if y < minY { minY = y }
+                if y > maxY { maxY = y }
             }
         }
+        guard maxX >= minX, maxY >= minY else { return nil }
+        let rect = CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+        guard let cropped = cg.cropping(to: rect) else { return nil }
+        return UIImage(cgImage: cropped, scale: scale, orientation: imageOrientation)
     }
 }

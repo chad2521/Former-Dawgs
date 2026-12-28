@@ -29,14 +29,12 @@ struct HomeScreen: View {
         GeometryReader { geometry in
             let isWide = geometry.size.width >= 900
             let usesMultiColumn = geometry.size.width >= 760
-            let heroHeight = min(max(geometry.size.height * 0.52, 380), 560)
 
             NavigationStack {
                 ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            // Cinematic Dudy Noble flyover landing
+                            // Static maroon header (replaces the Dudy Noble satellite flyover)
                             StadiumFlyoverHero(
-                                height: heroHeight,
                                 tonightLiveCount: liveCount,
                                 activeTodayCount: activeTodayCount
                             )
@@ -89,10 +87,8 @@ struct HomeScreen: View {
                             .background(Color(.systemGroupedBackground))
                         }
                     }
-                    .ignoresSafeArea(edges: .top)
                     .background(Color(.systemGroupedBackground))
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbarBackground(.hidden, for: .navigationBar)
                     .refreshable { await viewModel.refresh(forceRefresh: true) }
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
@@ -103,8 +99,7 @@ struct HomeScreen: View {
                                 Task { await viewModel.refresh() }
                             } label: {
                                 Image(systemName: "arrow.clockwise")
-                                    .foregroundStyle(.white)
-                                    .shadow(radius: 2)
+                                    .foregroundStyle(Color.msMaroonText)
                             }
                             .disabled(viewModel.isLoading)
                         }
@@ -274,7 +269,7 @@ struct HomeScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
                 .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
         }
@@ -290,8 +285,7 @@ struct HomeScreen: View {
         } label: {
             let mode = AppearanceMode(rawValue: appearanceMode) ?? .system
             Image(systemName: mode.iconName)
-                .foregroundStyle(.white)
-                .shadow(radius: 2)
+                .foregroundStyle(Color.msMaroonText)
         }
     }
 }

@@ -36,11 +36,13 @@ struct MinorLeagueBanner: View {
     var body: some View {
         Label(bannerText, systemImage: "exclamationmark.triangle.fill")
             .font(.headline)
+            // Wrap instead of clipping on narrow widths (Duo outer display).
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .background(Color.msMaroon)
             .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var bannerText: String {
@@ -244,7 +246,7 @@ struct RecentGameLogsSection: View {
                                 .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                                 .padding(12)
                                 .background(Color(.secondarySystemGroupedBackground))
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                     }
                 }
@@ -267,7 +269,7 @@ struct RecentGameLogsSection: View {
                     }
                     .padding(14)
                     .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
         }
@@ -512,7 +514,7 @@ struct BlockerMatchupSection: View {
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
                             .background(Color(.secondarySystemGroupedBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                     }
                 }

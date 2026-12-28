@@ -5,8 +5,14 @@ struct SectionHeader: View {
     let systemImage: String
 
     var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.headline)
+        Label {
+            Text(title)
+                .foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: systemImage)
+                .foregroundStyle(Color.msMaroonText)
+        }
+        .font(.headline)
     }
 }
 
@@ -29,7 +35,7 @@ struct StatTile: View {
         .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
         .padding(12)
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -60,7 +66,7 @@ struct RowLink: View {
         }
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -323,11 +329,11 @@ struct BrandHeader: View {
             Spacer()
             HeaderLogoView(
                 url: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Mississippi_State_Bulldogs_script_logo.svg/960px-Mississippi_State_Bulldogs_script_logo.svg.png"),
-                height: isWidePortrait ? 96 : (isLandscape ? 88 : 124)
+                height: isWidePortrait ? 76 : (isLandscape ? 68 : 84)
             )
             Spacer()
         }
-        .padding(.vertical, isWidePortrait ? 10 : (isLandscape ? 8 : 12))
+        .padding(.vertical, isWidePortrait ? 8 : (isLandscape ? 6 : 8))
         .frame(maxWidth: .infinity)
         .background(Color.clear)
     }

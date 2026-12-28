@@ -246,7 +246,7 @@ struct PlayerScreen: View {
             )
         )
         .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func selectPlayer(_ player: PlayerCatalogEntry) {
