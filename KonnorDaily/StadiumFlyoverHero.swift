@@ -56,9 +56,14 @@ struct StadiumFlyoverHero: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
-            Text("State to the Show")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.9))
+            HStack(alignment: .center, spacing: 5) {
+                scriptLogo(height: 22)
+                Text("to the Show")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("State to the Show")
 
             if activeTodayCount > 0 || tonightLiveCount > 0 {
                 HStack(spacing: 8) {
