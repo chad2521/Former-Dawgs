@@ -14,20 +14,8 @@ struct StadiumFlyoverHero: View {
     var activeTodayCount: Int = 0
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 18) {
-                titleBlock
-                Spacer(minLength: 12)
-                scriptLogo(height: 64)
-            }
-            // Narrow windows (Duo outer display, Split View): tuck a small logo
-            // into the top-trailing corner so the title keeps the full width.
-            titleBlock
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .topTrailing) {
-                    scriptLogo(height: 30)
-                }
-        }
+        titleBlock
+            .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 22)
         .padding(.vertical, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
