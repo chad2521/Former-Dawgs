@@ -57,7 +57,7 @@ struct StadiumFlyoverHero: View {
                 .minimumScaleFactor(0.7)
 
             HStack(alignment: .center, spacing: 5) {
-                scriptLogo(height: 22)
+                scriptLogo(height: 34)
                 Text("to the Show")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.9))
@@ -100,17 +100,21 @@ struct StadiumFlyoverHero: View {
         }
     }
 
+    /// The official Mississippi State script logo, the same artwork the other
+    /// tabs show. Drawn in its own colors, not recolored.
     @ViewBuilder
     private func scriptLogo(height: CGFloat) -> some View {
-        if let image = Self.scriptImage {
-            Image(uiImage: image)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(.white)
-                .frame(height: height)
-                .accessibilityHidden(true)
-        }
+        Image("StateScriptLogo")
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .padding(.horizontal, max(6, height * 0.16))
+            .padding(.vertical, max(3, height * 0.12))
+            .background(
+                RoundedRectangle(cornerRadius: max(8, height * 0.28), style: .continuous)
+                    .fill(Color.white)
+            )
+            .accessibilityHidden(true)
     }
 
     /// The bundled script PNG has a lot of transparent padding, which makes the
