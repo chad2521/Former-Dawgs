@@ -367,6 +367,28 @@ enum CowbellSceneBuilder {
         shadowMat.diffuse.contents = shadowTexture()
         shadowMat.writesToDepthBuffer = false
         shadowMat.readsFromDepthBuffer = true
+        // Fade only the floor shadow before it reaches any edge of the view.
+        // The bell, handle and clapper use separate materials and stay unchanged.
+        shadowMat.shaderModifiers = [
+            .geometry: """
+            #pragma varyings
+            float4 shadowClipPosition;
+            #pragma body
+            out.shadowClipPosition = scn_node.modelViewProjectionTransform * float4(_geometry.position.xyz, 1.0);
+            """,
+            .surface: """
+            #pragma varyings
+            float4 shadowClipPosition;
+            #pragma body
+            float2 shadowNDC = in.shadowClipPosition.xy / max(in.shadowClipPosition.w, 0.0001);
+            float2 shadowScreen = float2(shadowNDC.x * 0.5 + 0.5, 0.5 - shadowNDC.y * 0.5);
+            float bottomFade = 1.0 - smoothstep(0.86, 0.99, shadowScreen.y);
+            float topFade = smoothstep(0.01, 0.08, shadowScreen.y);
+            float leftFade = smoothstep(0.01, 0.08, shadowScreen.x);
+            float rightFade = 1.0 - smoothstep(0.92, 0.99, shadowScreen.x);
+            _surface.diffuse *= bottomFade * topFade * leftFade * rightFade;
+            """
+        ]
         shadow.materials = [shadowMat]
         let shadowNode = SCNNode(geometry: shadow)
         shadowNode.eulerAngles.x = -.pi / 2
