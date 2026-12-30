@@ -596,7 +596,7 @@ struct HeadsUpGameView: View {
                 .foregroundStyle(.white)
             Text("Phone to forehead")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(Color.msMaroon)
+                .foregroundStyle(Color.msMaroonAccent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(

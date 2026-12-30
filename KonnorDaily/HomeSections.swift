@@ -129,10 +129,10 @@ struct HomePlayerCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Label("Watch top highlight", systemImage: "play.rectangle.fill")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.msMaroon)
+                            .foregroundStyle(Color.msMaroonAccent)
                         Text(video.title)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .modifier(AccentSecondaryText())
                             .lineLimit(1)
                     }
                 }
@@ -148,14 +148,14 @@ struct HomePlayerCard: View {
                 Link(destination: searchURL) {
                     Label("Search highlights on YouTube", systemImage: "magnifyingglass")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.msMaroon)
+                        .foregroundStyle(Color.msMaroonAccent)
                 }
             }
 
             Link(destination: XVideoService().searchURL(for: dashboard.name)) {
                 Label("Videos on X", systemImage: "play.circle")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .modifier(AccentSecondaryText())
             }
         }
     }
@@ -222,6 +222,7 @@ struct HomeStoryCard: View {
                                 systemImage: "arrow.up.right.square"
                             )
                         }
+                        .buttonStyle(.plain)
                     }
 
                     Button { action(highlight.player) } label: {
@@ -429,6 +430,7 @@ struct TransactionTimelineSection: View {
                                     systemImage: "arrow.up.right.square"
                                 )
                             }
+                            .buttonStyle(.plain)
                         }
                         Button { action(highlight.player) } label: {
                             Text("Open \(highlight.player.displayName)")
@@ -681,7 +683,7 @@ struct ComparePlayersSection: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color(.tertiarySystemGroupedBackground))
                     Capsule()
-                        .fill(isLeader ? Color.msMaroon : Color.appSecondaryText.opacity(0.5))
+                        .fill(isLeader ? Color.msMaroonAccent : Color.appSecondaryText.opacity(0.5))
                         .frame(width: max(8, proxy.size.width * progress))
                 }
             }

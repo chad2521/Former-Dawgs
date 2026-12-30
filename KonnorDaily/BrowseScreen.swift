@@ -192,13 +192,13 @@ struct BrowseScreen: View {
                         image.resizable().scaledToFit()
                     default:
                         Image(systemName: "shield.fill")
-                            .foregroundStyle(Color.msMaroon)
+                            .foregroundStyle(Color.msMaroonAccent)
                     }
                 }
                 .frame(width: 34, height: 34)
             } else {
                 Image(systemName: "shield.fill")
-                    .foregroundStyle(Color.msMaroon)
+                    .foregroundStyle(Color.msMaroonAccent)
                     .frame(width: 34, height: 34)
             }
 
@@ -243,7 +243,7 @@ struct BrowseScreen: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(levelTint(entry.levelRank).opacity(0.15))
-                .foregroundStyle(levelTint(entry.levelRank))
+                .foregroundStyle(entry.levelRank == 0 ? Color.msMaroonAccent : levelTint(entry.levelRank))
                 .clipShape(Capsule())
         }
         .contentShape(Rectangle())

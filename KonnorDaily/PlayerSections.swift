@@ -85,8 +85,8 @@ private struct CareerTimelineRow: View {
             VStack(spacing: 0) {
                 ZStack {
                     Circle()
-                        .strokeBorder(stop.isCurrent ? Color.msMaroon : Color.secondary.opacity(0.4), lineWidth: 2)
-                        .background(Circle().fill(stop.isCurrent ? Color.msMaroon : Color.clear))
+                        .strokeBorder(stop.isCurrent ? Color.msMaroonAccent : Color.secondary.opacity(0.4), lineWidth: 2)
+                        .background(Circle().fill(stop.isCurrent ? Color.msMaroonAccent : Color.clear))
                         .frame(width: 14, height: 14)
                     if stop.isPast {
                         Image(systemName: "checkmark")
@@ -96,7 +96,7 @@ private struct CareerTimelineRow: View {
                 }
                 if !isLast {
                     Rectangle()
-                        .fill(stop.isPast ? Color.msMaroon.opacity(0.4) : Color.secondary.opacity(0.2))
+                        .fill(stop.isPast ? Color.msMaroonAccent.opacity(0.4) : Color.secondary.opacity(0.2))
                         .frame(width: 2)
                         .frame(maxHeight: .infinity)
                 }
@@ -348,6 +348,7 @@ struct HighlightsSection: View {
                         systemImage: "play.circle.fill"
                     )
                 }
+                .buttonStyle(.plain)
             }
 
             if remainingVideos.isEmpty && resolvedVideo == nil && xVideos.isEmpty && !isResolvingVideo {
@@ -363,6 +364,7 @@ struct HighlightsSection: View {
                             systemImage: "play.circle.fill"
                         )
                     }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -370,6 +372,7 @@ struct HighlightsSection: View {
                 Link(destination: url) {
                     RowLink(title: title, subtitle: subtitle, systemImage: "arrow.up.right.square")
                 }
+                .buttonStyle(.plain)
             }
         }
         .task(id: player.id) {
@@ -388,6 +391,7 @@ struct HighlightsSection: View {
                     systemImage: "star.fill"
                 )
             }
+            .buttonStyle(.plain)
         } else if isResolvingVideo {
             HStack(spacing: 6) {
                 ProgressView()
@@ -442,6 +446,7 @@ struct StoriesSection: View {
                             systemImage: "doc.text"
                         )
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }

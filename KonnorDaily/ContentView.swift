@@ -52,7 +52,7 @@ struct ContentView: View {
                 .tabItem { Label("Trivia", systemImage: "questionmark.bubble.fill") }
                 .tag(AppTab.trivia)
         }
-        .tint(Color.msMaroon)
+        .tint(Color.msMaroonAccent)
         .preferredColorScheme(AppearanceMode(rawValue: appearanceMode)?.colorScheme)
         .onChange(of: router.pendingTab) { _, _ in applyIntentRequest() }
         .onChange(of: router.pendingPlayerID) { _, _ in applyIntentRequest() }

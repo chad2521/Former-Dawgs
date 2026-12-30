@@ -695,7 +695,7 @@ struct TonightMapView: View {
         switch state {
         case .live: return .red
         case .final: return .secondary
-        case .scheduled, .none: return Color.msMaroon
+        case .scheduled, .none: return Color.msMaroonAccent
         }
     }
 
