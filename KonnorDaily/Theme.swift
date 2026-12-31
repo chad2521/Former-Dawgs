@@ -1,13 +1,58 @@
 import SwiftUI
+import UIKit
+
+/// Dark mode accent choices. Change `current` below to switch options.
+/// A — light neutral gray: #D1D1D6, secondary #B4B4B8
+/// B — bright cool silver: #E5E5EA, secondary #BAC2CE
+/// C — warm gray:         #D8CFC2, secondary #BDB4A8
+enum DarkAccentPalette {
+    case lightGray
+    case coolSilver
+    case warmGray
+
+    static let current: DarkAccentPalette = .coolSilver
+
+    var accent: UInt32 {
+        switch self {
+        case .lightGray: 0xD1D1D6
+        case .coolSilver: 0xE5E5EA
+        case .warmGray: 0xD8CFC2
+        }
+    }
+
+    var secondary: UInt32 {
+        switch self {
+        case .lightGray: 0xB4B4B8
+        case .coolSilver: 0xBAC2CE
+        case .warmGray: 0xBDB4A8
+        }
+    }
+
+    static func color(_ hex: UInt32) -> UIColor {
+        UIColor(
+            red: CGFloat((hex >> 16) & 0xFF) / 255.0,
+            green: CGFloat((hex >> 8) & 0xFF) / 255.0,
+            blue: CGFloat(hex & 0xFF) / 255.0,
+            alpha: 1
+        )
+    }
+}
 
 extension Color {
     static let msMaroon = Color(red: 0.44, green: 0.04, blue: 0.12)
-    // Interactive foregrounds: preserve brand maroon in light mode and use rose in dark mode.
+    // Interactive foregrounds: preserve brand maroon in light mode and use gray in dark mode.
     // Solid fills remain Color.msMaroon so white text on them stays readable.
     static let msMaroonAccent = Color(
         uiColor: UIColor { traits in
             traits.userInterfaceStyle == .dark
-                ? UIColor(red: 1.0, green: 179.0 / 255.0, blue: 196.0 / 255.0, alpha: 1)
+                ? DarkAccentPalette.color(DarkAccentPalette.current.accent)
+                : UIColor(red: 0.44, green: 0.04, blue: 0.12, alpha: 1)
+        }
+    )
+    static let appSelectedTab = Color(
+        uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? .white
                 : UIColor(red: 0.44, green: 0.04, blue: 0.12, alpha: 1)
         }
     )
@@ -45,7 +90,7 @@ struct AccentSecondaryText: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if colorScheme == .dark {
-            content.foregroundStyle(Color(red: 0.90, green: 0.80, blue: 0.83))
+            content.foregroundStyle(Color(uiColor: DarkAccentPalette.color(DarkAccentPalette.current.secondary)))
         } else {
             content.foregroundStyle(.secondary)
         }

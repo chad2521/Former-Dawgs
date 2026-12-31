@@ -81,7 +81,7 @@ struct CowbellScreen: View {
 
     private var secondaryText: Color {
         colorScheme == .dark
-            ? Color(red: 0.86, green: 0.82, blue: 0.83)
+            ? Color(uiColor: DarkAccentPalette.color(DarkAccentPalette.current.secondary))
             : Color(red: 0.33, green: 0.30, blue: 0.31)
     }
 
