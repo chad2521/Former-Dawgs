@@ -23,9 +23,11 @@ struct PlayerScreen: View {
     var body: some View {
         GeometryReader { geometry in
             let isLandscape = geometry.size.width > geometry.size.height
-            let isWide = geometry.size.width >= 900
-            let isWidePortrait = !isLandscape && geometry.size.width >= 700
-            let usesMultiColumn = geometry.size.width >= 760
+            let isWide = geometry.size.width >= AdaptiveLayout.wideMinWidth
+            // Unfolded / dual-screen iPhones are nearly square, so treat any
+            // roomy portrait-ish width as "wide portrait" for the side-by-side header.
+            let isWidePortrait = !isLandscape && geometry.size.width >= AdaptiveLayout.multiColumnMinWidth
+            let usesMultiColumn = geometry.size.width >= AdaptiveLayout.multiColumnMinWidth
 
             NavigationStack {
                 ScrollView {
@@ -33,7 +35,7 @@ struct PlayerScreen: View {
                         topSection(isLandscape: isLandscape, isWidePortrait: isWidePortrait)
                         dashboardContent(usesMultiColumn: usesMultiColumn)
                     }
-                    .frame(maxWidth: isWide ? 980 : .infinity)
+                    .frame(maxWidth: isWide ? AdaptiveLayout.maxContentWidth : .infinity)
                     .frame(minHeight: geometry.size.height, alignment: .top)
                     .padding(isWidePortrait ? 24 : (isLandscape ? 16 : 20))
                     .frame(maxWidth: .infinity)
@@ -51,7 +53,15 @@ struct PlayerScreen: View {
                             }
                         }
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        FavoriteStarButton(
+                            isFavorite: favoritePlayerIDs.contains(selectedPlayer.id),
+                            accessibilityLabel: favoritePlayerIDs.contains(selectedPlayer.id) ? "Remove \(selectedPlayer.displayName) from favorites" : "Add \(selectedPlayer.displayName) to favorites",
+                            size: 18
+                        ) {
+                            FavoritePlayerStore.toggle(selectedPlayer.id, in: &favoritePlayerIDsStorage)
+                            CloudSyncStore.syncToCloud()
+                        }
                         Button {
                             Task { await viewModel.refresh(player: selectedPlayer) }
                         } label: {
@@ -246,7 +256,12 @@ struct PlayerScreen: View {
             )
         )
         .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .shadow(color: Color.msMaroon.opacity(0.22), radius: 14, x: 0, y: 6)
     }
 
     private func selectPlayer(_ player: PlayerCatalogEntry) {

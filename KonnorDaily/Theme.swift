@@ -128,3 +128,116 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
         }
     }
 }
+
+// MARK: - Sleek Card Style
+
+struct SleekCardStyle: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    var cornerRadius: CGFloat = 21
+    var fill: Color = Color(.secondarySystemGroupedBackground)
+    var borderColor: Color? = nil
+    var borderWidth: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background(fill, in: shape)
+            .overlay(
+                shape.strokeBorder(resolvedBorderColor, lineWidth: resolvedBorderWidth)
+            )
+            .shadow(
+                color: colorScheme == .dark ? Color.black.opacity(0.28) : Color.black.opacity(0.065),
+                radius: colorScheme == .dark ? 10 : 14,
+                x: 0,
+                y: colorScheme == .dark ? 4 : 6
+            )
+            .shadow(
+                color: colorScheme == .dark ? .clear : Color.black.opacity(0.03),
+                radius: 3,
+                x: 0,
+                y: 1
+            )
+    }
+
+    private var resolvedBorderColor: Color {
+        if let borderColor { return borderColor }
+        return colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.04)
+    }
+
+    private var resolvedBorderWidth: CGFloat {
+        if borderColor != nil { return borderWidth }
+        return colorScheme == .dark ? 0.75 : 0.5
+    }
+}
+
+extension View {
+    func sleekCard(
+        cornerRadius: CGFloat = 21,
+        fill: Color = Color(.secondarySystemGroupedBackground),
+        borderColor: Color? = nil,
+        borderWidth: CGFloat = 1
+    ) -> some View {
+        modifier(
+            SleekCardStyle(
+                cornerRadius: cornerRadius,
+                fill: fill,
+                borderColor: borderColor,
+                borderWidth: borderWidth
+            )
+        )
+    }
+}
+
+// MARK: - Subtle Header Shimmer
+
+struct SubtleShimmerModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var active: Bool = true
+    var period: TimeInterval = 4.6
+    var sweepDuration: TimeInterval = 1.15
+
+    func body(content: Content) -> some View {
+        if !active || reduceMotion {
+            content
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                let elapsed = timeline.date.timeIntervalSinceReferenceDate
+                    .truncatingRemainder(dividingBy: period)
+                let progress = elapsed < sweepDuration ? elapsed / sweepDuration : -1.0
+
+                content
+                    .overlay {
+                        if progress >= 0 {
+                            GeometryReader { proxy in
+                                let width = max(proxy.size.width, 1)
+                                let bandWidth = max(width * 0.42, 72)
+                                let xOffset = -bandWidth + (width + bandWidth * 2) * progress
+
+                                LinearGradient(
+                                    colors: [
+                                        .clear,
+                                        Color(uiColor: DarkAccentPalette.color(0xE5E5EA)).opacity(0.45),
+                                        Color.white.opacity(0.72),
+                                        Color(uiColor: DarkAccentPalette.color(0xE5E5EA)).opacity(0.45),
+                                        .clear
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                                .frame(width: bandWidth)
+                                .offset(x: xOffset)
+                            }
+                            .mask(content)
+                            .allowsHitTesting(false)
+                        }
+                    }
+            }
+        }
+    }
+}
+
+extension View {
+    func subtleShimmer(active: Bool = true, period: TimeInterval = 4.6) -> some View {
+        modifier(SubtleShimmerModifier(active: active, period: period))
+    }
+}

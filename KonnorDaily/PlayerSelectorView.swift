@@ -255,11 +255,13 @@ struct PlayerSelectorDropdown: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button { onToggleFavorite(player.id) } label: {
-                    Image(systemName: favoritePlayerIDs.contains(player.id) ? "star.fill" : "star")
-                        .foregroundStyle(.yellow)
+                FavoriteStarButton(
+                    isFavorite: favoritePlayerIDs.contains(player.id),
+                    accessibilityLabel: favoritePlayerIDs.contains(player.id) ? "Remove \(player.displayName) from favorites" : "Add \(player.displayName) to favorites",
+                    size: 16
+                ) {
+                    onToggleFavorite(player.id)
                 }
-                .buttonStyle(.plain)
                 if let selected = selectedPlayer, player.id == selected.id {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Color.msMaroonText)

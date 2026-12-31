@@ -1,4 +1,43 @@
 import SwiftUI
+import UIKit
+
+/// Shared width breakpoints so every tab adapts the same way on wide iPhone
+/// displays (unfolded / dual-screen iPhones, landscape Pro Max) and iPad.
+enum AdaptiveLayout {
+    /// Width at which card stacks switch to two side-by-side columns.
+    /// Unfolded and dual-screen iPhones land at or above this.
+    static let multiColumnMinWidth: CGFloat = 640
+    /// Width at which content stops stretching and centers.
+    static let wideMinWidth: CGFloat = 900
+    /// Max width for scrolling card content.
+    static let maxContentWidth: CGFloat = 980
+    /// Max width for list-style screens, which read poorly when very wide.
+    static let maxListWidth: CGFloat = 760
+    /// Minimum width for a row when rows flow into an adaptive grid.
+    static let rowMinWidth: CGFloat = 300
+
+    /// Horizontal inset that centers a list of `maxWidth` inside `containerWidth`.
+    static func centeringInset(for containerWidth: CGFloat, maxWidth: CGFloat = maxListWidth) -> CGFloat {
+        max(0, (containerWidth - maxWidth) / 2)
+    }
+}
+
+extension View {
+    /// Caps content to a readable width and centers it on wide displays.
+    func readableContentWidth(_ maxWidth: CGFloat = AdaptiveLayout.maxContentWidth) -> some View {
+        frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity)
+    }
+
+    /// Centers List / scroll content on wide displays by insetting its margins.
+    /// On narrow screens it passes `nil` so the system default margins stay intact.
+    func readableListMargins(_ maxWidth: CGFloat = AdaptiveLayout.maxListWidth) -> some View {
+        GeometryReader { geometry in
+            let inset = AdaptiveLayout.centeringInset(for: geometry.size.width, maxWidth: maxWidth)
+            contentMargins(.horizontal, inset > 0 ? inset : nil, for: .scrollContent)
+        }
+    }
+}
 
 struct SectionHeader: View {
     let title: String
@@ -16,6 +55,179 @@ struct SectionHeader: View {
     }
 }
 
+struct RollingStatText: View {
+    let value: String
+    var font: Font = .title3.weight(.bold)
+    var color: Color = .primary
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var displayedValue: String = ""
+    @State private var hasAppeared = false
+
+    private static func zeroPlaceholder(for text: String) -> String {
+        guard text.contains(where: { $0.isNumber }) else { return text }
+        return String(text.map { $0.isNumber ? "0" : $0 })
+    }
+
+    var body: some View {
+        Text(hasAppeared || reduceMotion ? (displayedValue.isEmpty ? value : displayedValue) : Self.zeroPlaceholder(for: value))
+            .font(font)
+            .foregroundStyle(color)
+            .monospacedDigit()
+            .contentTransition(reduceMotion ? .identity : .numericText())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .task(id: value) {
+                if reduceMotion {
+                    displayedValue = value
+                    hasAppeared = true
+                    return
+                }
+                if !hasAppeared {
+                    displayedValue = Self.zeroPlaceholder(for: value)
+                    try? await Task.sleep(nanoseconds: 90_000_000)
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.spring(response: 0.62, dampingFraction: 0.84)) {
+                        hasAppeared = true
+                        displayedValue = value
+                    }
+                } else if displayedValue != value {
+                    withAnimation(.spring(response: 0.44, dampingFraction: 0.84)) {
+                        displayedValue = value
+                    }
+                }
+            }
+    }
+}
+
+struct PulsingLiveDot: View {
+    var size: CGFloat = 8
+    var color: Color = .red
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPulsing = false
+
+    var body: some View {
+        ZStack {
+            if !reduceMotion {
+                Circle()
+                    .fill(color.opacity(0.45))
+                    .frame(width: size, height: size)
+                    .scaleEffect(isPulsing ? 2.25 : 1.0)
+                    .opacity(isPulsing ? 0.0 : 0.72)
+            }
+            Circle()
+                .fill(color)
+                .frame(width: size, height: size)
+        }
+        .frame(width: size * 2.2, height: size * 2.2)
+        .onAppear {
+            guard !reduceMotion else { return }
+            isPulsing = false
+            withAnimation(.easeOut(duration: 1.45).repeatForever(autoreverses: false)) {
+                isPulsing = true
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct FavoriteStarButton: View {
+    let isFavorite: Bool
+    let accessibilityLabel: String
+    var size: CGFloat = 18
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scale: CGFloat = 1.0
+    @State private var burstProgress: CGFloat = 0
+    @State private var showBurst = false
+
+    private let dotCount = 8
+
+    var body: some View {
+        Button {
+            let becomingFavorite = !isFavorite
+            action()
+            triggerFeedback(becomingFavorite: becomingFavorite)
+        } label: {
+            ZStack {
+                if showBurst && !reduceMotion {
+                    ZStack {
+                        ForEach(0..<dotCount, id: \.self) { index in
+                            burstDot(index: index)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .font(.system(size: size, weight: .semibold))
+                    .foregroundStyle(isFavorite ? Color.yellow : Color.secondary)
+                    .scaleEffect(scale)
+            }
+            .frame(width: max(32, size + 14), height: max(32, size + 14))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private func burstDot(index: Int) -> some View {
+        let angle = (Double(index) / Double(dotCount)) * .pi * 2.0
+        let distance = 10.0 + Double(burstProgress) * 14.0
+        let dotSize: CGFloat = index.isMultiple(of: 2) ? 5.0 : 3.8
+        let dotColor: Color = index.isMultiple(of: 2) ? Color.msMaroon : Color.msMaroonAccent
+        let dotScale = max(0.15, 1.0 - burstProgress * 0.75)
+        let dotOpacity = Double(max(0, 1.0 - burstProgress))
+        return Circle()
+            .fill(dotColor)
+            .frame(width: dotSize, height: dotSize)
+            .offset(x: CGFloat(cos(angle) * distance), y: CGFloat(sin(angle) * distance))
+            .scaleEffect(dotScale)
+            .opacity(dotOpacity)
+    }
+
+    private func triggerFeedback(becomingFavorite: Bool) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        guard !reduceMotion else { return }
+
+        if becomingFavorite {
+            burstProgress = 0
+            showBurst = true
+            withAnimation(.easeOut(duration: 0.09)) {
+                scale = 0.72
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.44)) {
+                    scale = 1.28
+                }
+                withAnimation(.easeOut(duration: 0.46)) {
+                    burstProgress = 1.0
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                    scale = 1.0
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.52) {
+                showBurst = false
+                burstProgress = 0
+            }
+        } else {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.68)) {
+                scale = 0.85
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.72)) {
+                    scale = 1.0
+                }
+            }
+        }
+    }
+}
+
 struct StatTile: View {
     let label: String
     let value: String
@@ -26,16 +238,11 @@ struct StatTile: View {
                 .font(.caption)
                 .fontWeight(.semibold)
                 .foregroundStyle(.secondary)
-            Text(value)
-                .font(.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(.primary)
-                .minimumScaleFactor(0.7)
+            RollingStatText(value: value, font: .title3.weight(.bold), color: .primary)
         }
-        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
+        .padding(14)
+        .sleekCard(cornerRadius: 18)
     }
 }
 
@@ -64,10 +271,9 @@ struct RowLink: View {
 
             Spacer()
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .sleekCard(cornerRadius: 18)
     }
 }
 
@@ -290,10 +496,13 @@ struct TodayGameBanner: View {
                 .disabled(isTracking)
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .sleekCard(
+            cornerRadius: 20,
+            borderColor: game.state == .live ? Color.red.opacity(0.35) : nil,
+            borderWidth: 1.25
+        )
     }
 
     private var iconName: String {

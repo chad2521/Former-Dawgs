@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -15,13 +16,13 @@ struct ContentView: View {
             HomeScreen(
                 viewModel: homeViewModel,
                 onSelectPlayer: navigateToPlayer,
-                onOpenTrivia: { selectedTab = .trivia },
+                onOpenTrivia: { selectTab(.trivia) },
                 onOpenTonightMap: {
                     IntentRouter.shared.requestTonightMap()
                 }
             )
             .tint(Color.msMaroonAccent)
-            .tabItem { AdaptiveTabLabel(title: "Home", filled: "house.fill", outlined: "house", isDark: tabDarkMode, isSelected: selectedTab == .home) }
+            .toolbar(.hidden, for: .tabBar)
             .tag(AppTab.home)
 
             TonightScreen(
@@ -29,7 +30,7 @@ struct ContentView: View {
                 onSelectPlayer: navigateToPlayer
             )
             .tint(Color.msMaroonAccent)
-            .tabItem { AdaptiveTabLabel(title: "Tonight", filled: "sportscourt.fill", outlined: "sportscourt", isDark: tabDarkMode, isSelected: selectedTab == .tonight) }
+            .toolbar(.hidden, for: .tabBar)
             .tag(AppTab.tonight)
 
             Group {
@@ -44,22 +45,32 @@ struct ContentView: View {
                     )
                 }
             }
-                .tint(Color.msMaroonAccent)
-                .tabItem { AdaptiveTabLabel(title: "Players", filled: "person.3.fill", outlined: "person.3", isDark: tabDarkMode, isSelected: selectedTab == .browse) }
-                .tag(AppTab.browse)
+            .tint(Color.msMaroonAccent)
+            .toolbar(.hidden, for: .tabBar)
+            .tag(AppTab.browse)
 
             CowbellScreen()
                 .tint(Color.msMaroonAccent)
-                .tabItem { AdaptiveTabLabel(title: "Cowbell", filled: "bell.fill", outlined: "bell", isDark: tabDarkMode, isSelected: selectedTab == .cowbell) }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.cowbell)
 
             TriviaScreen()
                 .tint(Color.msMaroonAccent)
-                .tabItem { AdaptiveTabLabel(title: "Trivia", filled: "questionmark.bubble.fill", outlined: "questionmark.bubble", isDark: tabDarkMode, isSelected: selectedTab == .trivia) }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.trivia)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SleekTabBar(
+                selectedTab: $selectedTab,
+                isDark: tabDarkMode,
+                onReselect: { tab in
+                    if tab == .browse {
+                        isShowingPlayerDetail = false
+                    }
+                }
+            )
+        }
         .tint(Color.appSelectedTab)
-        .background(TabBarContrast(mode: AppearanceMode(rawValue: appearanceMode) ?? .system))
         .preferredColorScheme(AppearanceMode(rawValue: appearanceMode)?.colorScheme)
         .onChange(of: router.pendingTab) { _, _ in applyIntentRequest() }
         .onChange(of: router.pendingPlayerID) { _, _ in applyIntentRequest() }
@@ -72,6 +83,10 @@ struct ContentView: View {
         case .light: false
         case .system: colorScheme == .dark
         }
+    }
+
+    private func selectTab(_ tab: AppTab) {
+        selectedTab = tab
     }
 
     private func navigateToPlayer(_ player: PlayerCatalogEntry) {
@@ -103,179 +118,117 @@ struct ContentView: View {
     }
 }
 
-// Newer iOS versions draw unselected tabs nearly white in dark mode.
-// Make the selected tab bold white on maroon and the other tabs a readable gray.
-private struct TabBarContrast: UIViewRepresentable {
-    let mode: AppearanceMode
+private struct SleekTabBarItem: Identifiable {
+    let tab: AppTab
+    let title: String
+    let filledIcon: String
+    let outlinedIcon: String
 
-    func makeUIView(context: Context) -> BridgeView {
-        let view = BridgeView()
-        view.isUserInteractionEnabled = false
-        view.isHidden = true
-        return view
-    }
+    var id: AppTab { tab }
 
-    func updateUIView(_ uiView: BridgeView, context: Context) {
-        uiView.mode = mode
-        uiView.scheduleUpdate()
-    }
-
-    final class BridgeView: UIView {
-        var mode: AppearanceMode = .system
-        private weak var styledBar: UITabBar?
-        private var originalStandard: UITabBarAppearance?
-        private var originalScrollEdge: UITabBarAppearance?
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            registerForTraitChangesIfNeeded()
-            scheduleUpdate()
-        }
-
-        private func registerForTraitChangesIfNeeded() {
-            guard !registered else { return }
-            registered = true
-            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: BridgeView, _: UITraitCollection) in
-                view.scheduleUpdate()
-            }
-        }
-        private var registered = false
-
-        func scheduleUpdate() {
-            DispatchQueue.main.async { [weak self] in self?.apply() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.apply() }
-        }
-
-        private func findBar(in controller: UIViewController?) -> UITabBar? {
-            guard let controller else { return nil }
-            if let tabs = controller as? UITabBarController { return tabs.tabBar }
-            for child in controller.children {
-                if let bar = findBar(in: child) { return bar }
-            }
-            return nil
-        }
-
-        private func apply() {
-            guard let window, let bar = findBar(in: window.rootViewController) else { return }
-            if styledBar !== bar {
-                styledBar = bar
-                originalStandard = nil
-                originalScrollEdge = nil
-            }
-            let dark: Bool
-            switch mode {
-            case .dark: dark = true
-            case .light: dark = false
-            case .system: dark = window.traitCollection.userInterfaceStyle == .dark
-            }
-
-            if dark {
-                if originalStandard == nil {
-                    originalStandard = bar.standardAppearance
-                    originalScrollEdge = bar.scrollEdgeAppearance
-                }
-                if let originalStandard {
-                    bar.standardAppearance = darkAppearance(from: originalStandard)
-                }
-                if let originalScrollEdge {
-                    bar.scrollEdgeAppearance = darkAppearance(from: originalScrollEdge)
-                }
-                bar.tintColor = .white
-                bar.unselectedItemTintColor = DarkAccentPalette.color(0xA1A1A6)
-                recolorLabels(in: bar)
-            } else if let originalStandard {
-                bar.standardAppearance = originalStandard
-                bar.scrollEdgeAppearance = originalScrollEdge
-                bar.tintColor = UIColor(red: 0.44, green: 0.04, blue: 0.12, alpha: 1)
-                bar.unselectedItemTintColor = nil
-                self.originalStandard = nil
-                self.originalScrollEdge = nil
-            }
-        }
-
-        private func recolorLabels(in bar: UITabBar) {
-            let selectedTitle = bar.selectedItem?.title
-            var changed = 0
-
-            func visit(_ view: UIView) {
-                if let label = view as? UILabel, let text = label.text,
-                   ["Home", "Tonight", "Players", "Cowbell", "Trivia"].contains(text) {
-                    changed += 1
-                    label.textColor = text == selectedTitle ? .white : DarkAccentPalette.color(0xA1A1A6)
-                    label.font = .systemFont(ofSize: 10, weight: text == selectedTitle ? .bold : .regular)
-                }
-                for child in view.subviews { visit(child) }
-            }
-
-            visit(bar)
-        }
-
-        private func darkAppearance(from base: UITabBarAppearance) -> UITabBarAppearance {
-            let appearance = base.copy()
-            let unselected = DarkAccentPalette.color(0xA1A1A6)
-            for item in [
-                appearance.stackedLayoutAppearance,
-                appearance.inlineLayoutAppearance,
-                appearance.compactInlineLayoutAppearance
-            ] {
-                item.selected.iconColor = .white
-                item.selected.titleTextAttributes[.foregroundColor] = UIColor.white
-                item.selected.titleTextAttributes[.font] = UIFont.systemFont(ofSize: 10, weight: .bold)
-                item.normal.iconColor = unselected
-                item.normal.titleTextAttributes[.foregroundColor] = unselected
-            }
-            appearance.selectionIndicatorTintColor = UIColor(red: 0.44, green: 0.04, blue: 0.12, alpha: 1)
-            return appearance
-        }
-    }
+    static let all: [SleekTabBarItem] = [
+        .init(tab: .home, title: "Home", filledIcon: "house.fill", outlinedIcon: "house"),
+        .init(tab: .tonight, title: "Tonight", filledIcon: "sportscourt.fill", outlinedIcon: "sportscourt"),
+        .init(tab: .browse, title: "Players", filledIcon: "person.3.fill", outlinedIcon: "person.3"),
+        .init(tab: .cowbell, title: "Cowbell", filledIcon: "bell.fill", outlinedIcon: "bell"),
+        .init(tab: .trivia, title: "Trivia", filledIcon: "questionmark.bubble.fill", outlinedIcon: "questionmark.bubble")
+    ]
 }
 
-private struct AdaptiveTabLabel: View {
-    let title: String
-    let filled: String
-    let outlined: String
+private struct SleekTabBar: View {
+    @Binding var selectedTab: AppTab
     let isDark: Bool
-    let isSelected: Bool
+    var onReselect: (AppTab) -> Void = { _ in }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var highlightNamespace
+
+    private var unselectedColor: Color {
+        isDark ? Color(uiColor: DarkAccentPalette.color(0xA1A1A6)) : Color(.secondaryLabel)
+    }
 
     var body: some View {
-        if isDark, let icon = renderedIcon {
-            Label {
-                Text(title)
-            } icon: {
-                Image(uiImage: icon).renderingMode(.original)
+        HStack(spacing: 4) {
+            ForEach(SleekTabBarItem.all) { item in
+                let isSelected = selectedTab == item.tab
+                Button {
+                    if selectedTab == item.tab {
+                        onReselect(item.tab)
+                        return
+                    }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    if reduceMotion {
+                        selectedTab = item.tab
+                    } else {
+                        withAnimation(.spring(response: 0.36, dampingFraction: 0.76)) {
+                            selectedTab = item.tab
+                        }
+                    }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: isSelected ? item.filledIcon : item.outlinedIcon)
+                            .font(.system(size: 17, weight: isSelected ? .semibold : .regular))
+                            .symbolRenderingMode(.monochrome)
+                        Text(item.title)
+                            .font(.system(size: 10, weight: isSelected ? .bold : .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .foregroundStyle(isSelected ? Color.white : unselectedColor)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 4)
+                    .background {
+                        if isSelected {
+                            Capsule(style: .continuous)
+                                .fill(Color.msMaroon)
+                                .shadow(
+                                    color: Color.msMaroon.opacity(isDark ? 0.45 : 0.28),
+                                    radius: 8,
+                                    x: 0,
+                                    y: 3
+                                )
+                                .matchedGeometryEffect(id: "selectedTabCapsule", in: highlightNamespace)
+                        }
+                    }
+                    .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
-        } else {
-            Label(title, systemImage: filled)
         }
-    }
-
-    private var renderedIcon: UIImage? {
-        let configuration = UIImage.SymbolConfiguration(pointSize: 21, weight: isSelected ? .semibold : .regular)
-        let color = isSelected ? UIColor.white : DarkAccentPalette.color(0xA1A1A6)
-        guard let symbol = UIImage(systemName: isSelected ? filled : outlined, withConfiguration: configuration) else {
-            return nil
+        .padding(6)
+        .background {
+            Capsule(style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    Capsule(style: .continuous)
+                        .fill(isDark ? Color(white: 0.11).opacity(0.72) : Color.white.opacity(0.78))
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.06),
+                            lineWidth: isDark ? 0.75 : 0.5
+                        )
+                )
+                .shadow(
+                    color: isDark ? Color.black.opacity(0.45) : Color.black.opacity(0.10),
+                    radius: isDark ? 16 : 18,
+                    x: 0,
+                    y: 6
+                )
         }
-        let canvas = CGSize(width: 44, height: 30)
-        return UIGraphicsImageRenderer(size: canvas).image { _ in
-            if isSelected {
-                UIColor(red: 0.44, green: 0.04, blue: 0.12, alpha: 1).setFill()
-                UIBezierPath(roundedRect: CGRect(origin: .zero, size: canvas), cornerRadius: 15).fill()
-            }
-            let image = symbol.withTintColor(color, renderingMode: .alwaysOriginal)
-            let size = image.size
-            let scale = min(1, 25 / max(size.height, 1), 34 / max(size.width, 1))
-            let drawn = CGSize(width: size.width * scale, height: size.height * scale)
-            image.draw(in: CGRect(
-                x: (canvas.width - drawn.width) / 2,
-                y: (canvas.height - drawn.height) / 2,
-                width: drawn.width,
-                height: drawn.height
-            ))
-        }.withRenderingMode(.alwaysOriginal)
+        .frame(maxWidth: 500)
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
     }
 }
 
-enum AppTab {
+enum AppTab: Hashable {
     case home, tonight, browse, player, cowbell, trivia
 }
 

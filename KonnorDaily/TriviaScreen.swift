@@ -96,39 +96,35 @@ struct TriviaScreen: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    BrandHeader(isLandscape: false, isWidePortrait: false)
+            GeometryReader { geometry in
+                let usesMultiColumn = geometry.size.width >= AdaptiveLayout.multiColumnMinWidth
 
-                    HeadsUpLaunchCard(isPresented: $showHeadsUp)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        BrandHeader(isLandscape: false, isWidePortrait: false)
 
-                    TriviaQuestionCard(
-                        title: "Bulldog Daily Trivia",
-                        question: currentQuestion,
-                        selectedChoice: $selectedChoice,
-                        lockedChoice: dailyLockedChoice,
-                        shareSummary: shareSummary,
-                        allowsShare: true,
-                        recordAnswer: { isCorrect in
-                            guard !dailyCompleted else { return }
-                            if isCorrect {
-                                triggerCorrectFireworks()
+                        HeadsUpLaunchCard(isPresented: $showHeadsUp)
+
+                        if usesMultiColumn {
+                            // Unfolded / dual-screen: question on one side, progress on the other.
+                            HStack(alignment: .top, spacing: 18) {
+                                questionCard
+                                    .frame(maxWidth: .infinity, alignment: .top)
+                                VStack(alignment: .leading, spacing: 18) {
+                                    progressCard
+                                    TriviaBadgesSection(unlockedIDs: unlockedBadgeIDs)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .top)
                             }
-                            recordAnswerIfDaily(isCorrect)
+                        } else {
+                            questionCard
+                            progressCard
+                            TriviaBadgesSection(unlockedIDs: unlockedBadgeIDs)
                         }
-                    )
-
-                    TriviaProgressCard(
-                        currentStreak: displayedCurrentStreak,
-                        bestStreak: bestStreak,
-                        totalAnswered: answeredDays.count,
-                        totalCorrect: correctDays.count,
-                        completedToday: dailyCompleted
-                    )
-
-                    TriviaBadgesSection(unlockedIDs: unlockedBadgeIDs)
+                    }
+                    .padding(20)
+                    .readableContentWidth()
                 }
-                .padding(20)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Trivia")
@@ -157,6 +153,34 @@ struct TriviaScreen: View {
         .fullScreenCover(isPresented: $showHeadsUp) {
             HeadsUpGameView()
         }
+    }
+
+    private var questionCard: some View {
+        TriviaQuestionCard(
+            title: "Bulldog Daily Trivia",
+            question: currentQuestion,
+            selectedChoice: $selectedChoice,
+            lockedChoice: dailyLockedChoice,
+            shareSummary: shareSummary,
+            allowsShare: true,
+            recordAnswer: { isCorrect in
+                guard !dailyCompleted else { return }
+                if isCorrect {
+                    triggerCorrectFireworks()
+                }
+                recordAnswerIfDaily(isCorrect)
+            }
+        )
+    }
+
+    private var progressCard: some View {
+        TriviaProgressCard(
+            currentStreak: displayedCurrentStreak,
+            bestStreak: bestStreak,
+            totalAnswered: answeredDays.count,
+            totalCorrect: correctDays.count,
+            completedToday: dailyCompleted
+        )
     }
 
     private func triggerCorrectFireworks() {
@@ -274,6 +298,69 @@ struct TriviaScreen: View {
     }
 }
 
+struct TriviaStreakRing: View {
+    let currentStreak: Int
+    let goal: Int
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animatedProgress: CGFloat = 0
+
+    private var targetProgress: CGFloat {
+        guard goal > 0 else { return 0 }
+        let ratio = CGFloat(currentStreak) / CGFloat(goal)
+        if currentStreak > 0 {
+            return min(1.0, max(0.12, ratio))
+        }
+        return 0
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.primary.opacity(0.10), lineWidth: 10)
+
+            Circle()
+                .trim(from: 0, to: animatedProgress)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color.msMaroon, Color.msMaroonAccent],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+
+            VStack(spacing: 1) {
+                RollingStatText(
+                    value: String(currentStreak),
+                    font: .system(size: 28, weight: .black, design: .rounded),
+                    color: .primary
+                )
+                Text(currentStreak == 1 ? "DAY" : "DAYS")
+                    .font(.system(size: 9, weight: .heavy))
+                    .tracking(1.1)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 96, height: 96)
+        .task(id: targetProgress) {
+            if reduceMotion {
+                animatedProgress = targetProgress
+                return
+            }
+            animatedProgress = 0
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.78, dampingFraction: 0.82)) {
+                animatedProgress = targetProgress
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Current streak: \(currentStreak) day\(currentStreak == 1 ? "" : "s")")
+    }
+}
+
 struct TriviaProgressCard: View {
     let currentStreak: Int
     let bestStreak: Int
@@ -281,22 +368,52 @@ struct TriviaProgressCard: View {
     let totalCorrect: Int
     let completedToday: Bool
 
+    private var ringGoal: Int {
+        max(bestStreak, 7)
+    }
+
+    private var accuracyText: String {
+        guard totalAnswered > 0 else { return "—" }
+        let pct = Int(round((Double(totalCorrect) / Double(totalAnswered)) * 100))
+        return "\(pct)%"
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Former Dawgs IQ", systemImage: "brain.head.profile")
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
-                StatTile(label: "Streak", value: String(currentStreak))
-                StatTile(label: "Best", value: String(bestStreak))
-                StatTile(label: "Correct", value: String(totalCorrect))
-                StatTile(label: "Answered", value: String(totalAnswered))
-            }
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 18) {
+                    TriviaStreakRing(currentStreak: currentStreak, goal: ringGoal)
 
-            Text(completedToday
-                 ? "Today's trivia is complete. Come back tomorrow for a new question."
-                 : "Answer today's question to keep your streak alive.")
-                .font(.caption)
-                .foregroundStyle(Color.appSecondaryText)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Streak Progress")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        Text(currentStreak > 0
+                             ? "\(currentStreak) of \(ringGoal)-day goal · \(accuracyText) accuracy"
+                             : "Start a streak today · goal \(ringGoal) days")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 10)], spacing: 10) {
+                    StatTile(label: "Best", value: String(bestStreak))
+                    StatTile(label: "Correct", value: String(totalCorrect))
+                    StatTile(label: "Answered", value: String(totalAnswered))
+                }
+
+                Text(completedToday
+                     ? "Today's trivia is complete. Come back tomorrow for a new question."
+                     : "Answer today's question to keep your streak alive.")
+                    .font(.caption)
+                    .foregroundStyle(Color.appSecondaryText)
+            }
+            .padding(18)
+            .sleekCard(cornerRadius: 21)
         }
     }
 }
@@ -330,11 +447,10 @@ struct TriviaBadgesSection: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
-                    .padding(12)
+                    .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.secondarySystemGroupedBackground))
+                    .sleekCard(cornerRadius: 18)
                     .opacity(unlocked ? 1 : 0.55)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }
         }
@@ -417,9 +533,8 @@ struct TriviaQuestionCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(Color(.systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(20)
+            .sleekCard(cornerRadius: 22)
         }
     }
 

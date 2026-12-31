@@ -188,6 +188,7 @@ struct TonightScreen: View {
                 }
             }
             .padding(20)
+            .readableContentWidth()
         }
         .refreshable {
             await viewModel.refresh(forceRefresh: true)
@@ -221,13 +222,20 @@ struct TonightScreen: View {
                     .background(Color(.secondarySystemGroupedBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else {
-                ForEach(day.entries) { entry in
-                    WeekScheduleRow(entry: entry) {
-                        onSelectPlayer(entry.player)
+                LazyVGrid(columns: adaptiveRowColumns, alignment: .leading, spacing: 10) {
+                    ForEach(day.entries) { entry in
+                        WeekScheduleRow(entry: entry) {
+                            onSelectPlayer(entry.player)
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// Rows fill the width on phones and split into columns once there's room.
+    private var adaptiveRowColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: AdaptiveLayout.rowMinWidth), spacing: 14, alignment: .top)]
     }
 
     private var scoreboardScroll: some View {
@@ -245,15 +253,19 @@ struct TonightScreen: View {
                     emptyState
                 } else {
                     filterChips
-                    ForEach(scoreboard, id: \.catalogEntry.id) { dashboard in
-                        TonightGameRow(
-                            dashboard: dashboard,
-                            isFavorite: favoriteIDs.contains(dashboard.catalogEntry.id),
-                            onSelect: { onSelectPlayer(dashboard.catalogEntry) },
-                            onTrack: {
-                                DawgLiveActivityManager.shared.startOrUpdate(for: dashboard)
-                            }
-                        )
+                    // One column on standard iPhones; flows into two on
+                    // unfolded / dual-screen iPhones and other wide displays.
+                    LazyVGrid(columns: adaptiveRowColumns, alignment: .leading, spacing: 18) {
+                        ForEach(scoreboard, id: \.catalogEntry.id) { dashboard in
+                            TonightGameRow(
+                                dashboard: dashboard,
+                                isFavorite: favoriteIDs.contains(dashboard.catalogEntry.id),
+                                onSelect: { onSelectPlayer(dashboard.catalogEntry) },
+                                onTrack: {
+                                    DawgLiveActivityManager.shared.startOrUpdate(for: dashboard)
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -264,6 +276,7 @@ struct TonightScreen: View {
                 }
             }
             .padding(20)
+            .readableContentWidth()
         }
         .refreshable { await viewModel.refresh(forceRefresh: true) }
     }
@@ -298,9 +311,8 @@ struct TonightScreen: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
-            .padding(14)
-            .background(Color(.systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(16)
+            .sleekCard(cornerRadius: 21)
         }
         .buttonStyle(.plain)
     }
@@ -339,13 +351,16 @@ struct TonightScreen: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if liveCount > 0 {
-                    Label("\(liveCount) Live", systemImage: "dot.radiowaves.left.and.right")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Color.red.opacity(0.15))
-                        .foregroundStyle(.red)
-                        .clipShape(Capsule())
+                    HStack(spacing: 5) {
+                        PulsingLiveDot(size: 7)
+                        Text("\(liveCount) Live")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color.red.opacity(0.15))
+                    .foregroundStyle(.red)
+                    .clipShape(Capsule())
                 }
                 if !favoriteIDs.isEmpty {
                     let favPlaying = scoreboard.filter { favoriteIDs.contains($0.catalogEntry.id) }.count
@@ -373,8 +388,7 @@ struct TonightScreen: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .sleekCard(cornerRadius: 21)
     }
 }
 
@@ -838,9 +852,14 @@ private struct TonightGameRow: View {
                     Spacer(minLength: 8)
 
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text(game?.statusText ?? "—")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(scoreColor)
+                        HStack(spacing: 4) {
+                            if game?.state == .live {
+                                PulsingLiveDot(size: 7)
+                            }
+                            Text(game?.statusText ?? "—")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(scoreColor)
+                        }
                         if let todayLine {
                             Text(todayLine)
                                 .font(.caption2)
@@ -876,12 +895,11 @@ private struct TonightGameRow: View {
                 Spacer()
             }
         }
-        .padding(16)
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(game?.state == .live ? Color.red.opacity(0.35) : Color.clear, lineWidth: 1.5)
+        .padding(18)
+        .sleekCard(
+            cornerRadius: 21,
+            borderColor: game?.state == .live ? Color.red.opacity(0.38) : nil,
+            borderWidth: 1.5
         )
     }
 
@@ -966,12 +984,11 @@ private struct WeekScheduleRow: View {
                     }
                 }
             }
-            .padding(12)
-            .background(Color(.systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(entry.isFavorite ? Color.msMaroon.opacity(0.35) : Color.clear, lineWidth: 1)
+            .padding(16)
+            .sleekCard(
+                cornerRadius: 20,
+                borderColor: entry.isFavorite ? Color.msMaroonAccent.opacity(0.45) : nil,
+                borderWidth: 1.2
             )
         }
         .buttonStyle(.plain)

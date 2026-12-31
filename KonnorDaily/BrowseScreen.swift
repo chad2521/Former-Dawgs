@@ -180,6 +180,7 @@ struct BrowseScreen: View {
             }
         }
         .listStyle(.insetGrouped)
+        .readableListMargins()
     }
 
     private func orgHeader(_ org: OrgDepthOrg) -> some View {
@@ -276,6 +277,7 @@ struct BrowseScreen: View {
             }
         }
         .listStyle(.insetGrouped)
+        .readableListMargins()
     }
 
     private var nonFavoritesHeader: String {
@@ -306,15 +308,13 @@ struct BrowseScreen: View {
 
             Spacer()
 
-            Button {
+            FavoriteStarButton(
+                isFavorite: favoritePlayerIDs.contains(player.id),
+                accessibilityLabel: favoritePlayerIDs.contains(player.id) ? "Remove \(player.displayName) from favorites" : "Add \(player.displayName) to favorites"
+            ) {
                 FavoritePlayerStore.toggle(player.id, in: &favoritePlayerIDsStorage)
                 CloudSyncStore.syncToCloud()
-            } label: {
-                Image(systemName: favoritePlayerIDs.contains(player.id) ? "star.fill" : "star")
-                    .foregroundStyle(.yellow)
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(favoritePlayerIDs.contains(player.id) ? "Remove \(player.displayName) from favorites" : "Add \(player.displayName) to favorites")
         }
         .contentShape(Rectangle())
         .onTapGesture { onSelectPlayer(player) }

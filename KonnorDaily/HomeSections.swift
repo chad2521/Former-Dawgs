@@ -104,9 +104,8 @@ struct HomePlayerCard: View {
                     highlightLink(for: dashboard)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(18)
+                .sleekCard(cornerRadius: 21)
                 .task(id: dashboard.catalogEntry.id) {
                     await resolveHighlight(for: dashboard)
                 }
@@ -500,8 +499,7 @@ struct FavoritesWatchlistSection: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .sleekCard(cornerRadius: 20)
                 }
                 .buttonStyle(.plain)
             }
@@ -773,11 +771,7 @@ struct HomeLiveGamesSection: View {
         return VStack(alignment: .leading, spacing: 16) {
             HStack {
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(Color.red)
-                        .frame(width: 8, height: 8)
-                        .scaleEffect(pulse ? 1.25 : 0.85)
-                        .opacity(pulse ? 1 : 0.55)
+                    PulsingLiveDot(size: 8)
                     Text("LIVE")
                         .font(.caption.weight(.heavy))
                         .tracking(1.4)
@@ -877,11 +871,12 @@ struct HomeLiveGamesSection: View {
                 endPoint: .bottomTrailing
             )
         )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
         )
+        .shadow(color: Color.msMaroon.opacity(0.24), radius: 14, x: 0, y: 6)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(liveAccessibility(dashboard))
     }
@@ -908,17 +903,16 @@ struct HomeLiveGamesSection: View {
                     Text(dashboard.todayGame?.scoreLine ?? "LIVE")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(Color.msMaroonText)
-                    Text(dashboard.todayGame?.inningText ?? "Live")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.red)
+                    HStack(spacing: 4) {
+                        PulsingLiveDot(size: 6)
+                        Text(dashboard.todayGame?.inningText ?? "Live")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.red)
+                    }
                 }
             }
-            .padding(12)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.red.opacity(0.28), lineWidth: 1)
-            )
+            .padding(14)
+            .sleekCard(cornerRadius: 20, borderColor: Color.red.opacity(0.32), borderWidth: 1.25)
         }
         .buttonStyle(.plain)
     }
@@ -959,7 +953,7 @@ struct HomeLiveGamesSection: View {
                 }
             }
             .padding(14)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .sleekCard(cornerRadius: 20)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens tonight's scoreboard map")
@@ -970,5 +964,109 @@ struct HomeLiveGamesSection: View {
         let score = game?.scoreLine ?? ""
         let inning = game?.inningText ?? "in progress"
         return "Live now. \(dashboard.catalogEntry.displayName), \(game?.headline ?? ""), \(score), \(inning)."
+    }
+}
+
+
+struct YourDawgsTodaySection: View {
+    let scoreboard: [PlayerDashboard]
+    let favoritePlayerIDs: Set<Int>
+    let onSelectPlayer: (PlayerCatalogEntry) -> Void
+    let onPickFavorites: () -> Void
+
+    private var players: [PlayerDashboard] {
+        scoreboard.filter { favoritePlayerIDs.isEmpty || favoritePlayerIDs.contains($0.catalogEntry.id) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Your Dawgs Today", systemImage: "baseball.fill")
+            Text(favoritePlayerIDs.isEmpty ? "All former Dawgs. Pick favorites to make this yours." : "Today's games for your favorite Dawgs.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button(action: onPickFavorites) {
+                Label(favoritePlayerIDs.isEmpty ? "Pick your favorites" : "Edit favorites", systemImage: "star")
+                    .font(.subheadline.weight(.semibold))
+            }
+            if players.isEmpty {
+                Text(favoritePlayerIDs.isEmpty ? "No games on the board today. Check back for the next Dawgs outing." : "Your favorites have no games on today's board. Browse the other Dawgs in Tonight.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .sleekCard(cornerRadius: 20)
+            }
+            gameGroup("Playing now", state: .live)
+            gameGroup("Up next", state: .scheduled)
+            gameGroup("Finished", state: .final)
+        }
+    }
+
+    @ViewBuilder
+    private func gameGroup(_ title: String, state: TodayGame.State) -> some View {
+        let entries = players.filter { $0.todayGame?.state == state }.sorted {
+            let left = $0.todayGame?.startTime ?? .distantFuture
+            let right = $1.todayGame?.startTime ?? .distantFuture
+            if left != right { return left < right }
+            return $0.catalogEntry.displayName < $1.catalogEntry.displayName
+        }
+        if !entries.isEmpty {
+            Text(title).font(.headline)
+            ForEach(entries, id: \.catalogEntry.id) { dashboard in
+                VStack(alignment: .leading, spacing: 10) {
+                    Button { onSelectPlayer(dashboard.catalogEntry) } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            PlayerHeadshotImage(url: dashboard.catalogEntry.headshotURL, initials: dashboard.catalogEntry.initials,
+                                               accessibilityLabel: dashboard.catalogEntry.displayName, size: 44)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(dashboard.catalogEntry.displayName).font(.headline)
+                                Text(dashboard.todayGame?.headline ?? dashboard.teamLine).font(.subheadline)
+                                HStack(spacing: 5) {
+                                    if state == .live {
+                                        PulsingLiveDot(size: 7)
+                                    }
+                                    Text(dashboard.todayGame?.statusText ?? "Today")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(state == .live ? Color.red : Color.primary)
+                                }
+                                if state != .scheduled {
+                                    Text(todayLine(dashboard) ?? "Player stats haven't posted yet.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if state == .live {
+                        Button {
+                            DawgLiveActivityManager.shared.startOrUpdate(for: dashboard)
+                        } label: {
+                            Label("Track Live", systemImage: "dot.radiowaves.left.and.right")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(16)
+                .sleekCard(
+                    cornerRadius: 21,
+                    borderColor: state == .live ? Color.red.opacity(0.32) : nil,
+                    borderWidth: 1.25
+                )
+            }
+        }
+    }
+
+    private func todayLine(_ dashboard: PlayerDashboard) -> String? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        let lines = dashboard.gameLogs.filter { $0.dateText == today }.map(\.line)
+        return lines.isEmpty ? nil : lines.joined(separator: " / ")
     }
 }

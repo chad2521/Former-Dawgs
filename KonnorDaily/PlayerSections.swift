@@ -42,7 +42,8 @@ struct MinorLeagueBanner: View {
             .padding(14)
             .background(Color.msMaroon)
             .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: Color.msMaroon.opacity(0.2), radius: 10, x: 0, y: 4)
     }
 
     private var bannerText: String {
@@ -68,10 +69,9 @@ struct CareerTimelineSection: View {
                     CareerTimelineRow(stop: stop, isLast: index == stops.count - 1)
                 }
             }
-            .padding(14)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .sleekCard(cornerRadius: 21)
         }
     }
 }
@@ -244,9 +244,8 @@ struct RecentGameLogsSection: View {
                                 .fontWeight(.semibold)
                                 .foregroundStyle(Color.appText)
                                 .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                                .padding(12)
-                                .background(Color(.secondarySystemGroupedBackground))
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .padding(14)
+                                .sleekCard(cornerRadius: 18)
                         }
                     }
                 }
@@ -267,9 +266,8 @@ struct RecentGameLogsSection: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    .padding(14)
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(16)
+                    .sleekCard(cornerRadius: 20)
                 }
             }
         }

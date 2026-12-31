@@ -27,8 +27,8 @@ struct HomeScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let isWide = geometry.size.width >= 900
-            let usesMultiColumn = geometry.size.width >= 760
+            let isWide = geometry.size.width >= AdaptiveLayout.wideMinWidth
+            let usesMultiColumn = geometry.size.width >= AdaptiveLayout.multiColumnMinWidth
 
             NavigationStack {
                 ScrollView {
@@ -39,11 +39,17 @@ struct HomeScreen: View {
                                 activeTodayCount: activeTodayCount
                             )
 
-                            VStack(alignment: .leading, spacing: 22) {
-                                landingIntroStrip
+                            VStack(alignment: .leading, spacing: 26) {
+                                if viewModel.isShowingCachedData, viewModel.summary != nil {
+                                    Label("Offline — showing saved data", systemImage: "wifi.slash")
+                                        .font(.footnote.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(14)
+                                        .sleekCard(cornerRadius: 18)
+                                }
 
-                                dailyTriviaButton
-
+                                if isShowingPlayerSelector {
                                 PlayerSelectorDropdown(
                                     selectedPlayer: nil,
                                     favoritePlayerIDs: favoritePlayerIDs,
@@ -57,21 +63,22 @@ struct HomeScreen: View {
                                     },
                                     isExpanded: $isShowingPlayerSelector
                                 )
-
-                                if viewModel.isShowingCachedData, viewModel.summary != nil {
-                                    Label("Offline — showing saved data", systemImage: "wifi.slash")
-                                        .font(.footnote.weight(.medium))
-                                        .foregroundStyle(.secondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(12)
-                                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                                 }
 
                                 if viewModel.isLoading, viewModel.summary == nil {
                                     LoadingView()
                                 } else if let summary = viewModel.summary {
+                                    YourDawgsTodaySection(
+                                        scoreboard: summary.tonightScoreboard,
+                                        favoritePlayerIDs: favoritePlayerIDs,
+                                        onSelectPlayer: onSelectPlayer,
+                                        onPickFavorites: { isShowingPlayerSelector.toggle() }
+                                    )
+                                }
+
+                                if let summary = viewModel.summary {
                                     homeContent(summary: summary, usesMultiColumn: usesMultiColumn)
-                                } else {
+                                } else if !viewModel.isLoading {
                                     EmptyStateView(playerName: "Former Dawgs")
                                 }
 
@@ -81,7 +88,7 @@ struct HomeScreen: View {
                                     }
                                 }
                             }
-                            .frame(maxWidth: isWide ? 980 : .infinity)
+                            .frame(maxWidth: isWide ? AdaptiveLayout.maxContentWidth : .infinity)
                             .padding(20)
                             .frame(maxWidth: .infinity)
                             .background(Color(.systemGroupedBackground))
@@ -114,87 +121,13 @@ struct HomeScreen: View {
         .animation(.easeInOut(duration: 0.3), value: viewModel.summary != nil)
     }
 
-    /// Quick emotional beats under the flyover — pure MSU fan energy, not share cards.
-    private var landingIntroStrip: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("From the left-field lounge to The Show")
-                .font(.title3.weight(.bold))
-            Text("Track every former Bulldog in pro ball — box scores, call-ups, and the nights that start at Dudy Noble.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            LazyVGrid(
-                columns: [GridItem(.flexible()), GridItem(.flexible())],
-                spacing: 10
-            ) {
-                Button(action: onOpenTonightMap) {
-                    landingStatTile(
-                        title: "Tonight",
-                        value: "\(viewModel.summary?.tonightScoreboard.count ?? 0)",
-                        detail: liveCount > 0 ? "\(liveCount) live now · open map" : "tap for ballpark map",
-                        systemImage: "sportscourt.fill",
-                        showsChevron: true
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens the map of former Dawgs playing tonight")
-
-                landingStatTile(
-                    title: "Active today",
-                    value: "\(activeTodayCount)",
-                    detail: "box scores rolling in",
-                    systemImage: "flame.fill"
-                )
-            }
-        }
-        .padding(.top, 4)
-    }
-
-    private func landingStatTile(
-        title: String,
-        value: String,
-        detail: String,
-        systemImage: String,
-        showsChevron: Bool = false
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(title, systemImage: systemImage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.msMaroonText)
-                Spacer(minLength: 0)
-                if showsChevron {
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Color.msMaroonText.opacity(0.7))
-                }
-            }
-            Text(value)
-                .font(.system(size: 28, weight: .black, design: .rounded))
-                .foregroundStyle(.primary)
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
     @ViewBuilder
     private func homeContent(summary: FormerDawgsHomeSummary, usesMultiColumn: Bool) -> some View {
         if SpringTrainingService.isSpringWindow() {
             SpringTrainingHomeCard(onSelectPlayer: onSelectPlayer)
         }
 
-        HomeLiveGamesSection(
-            scoreboard: summary.tonightScoreboard,
-            favoritePlayerIDs: favoritePlayerIDs,
-            onSelectPlayer: onSelectPlayer,
-            onOpenTonight: onOpenTonightMap,
-            onTrack: { DawgLiveActivityManager.shared.startOrUpdate(for: $0) }
-        )
+        dailyTriviaButton
 
         if usesMultiColumn {
             LazyVGrid(
@@ -267,9 +200,8 @@ struct HomeScreen: View {
                         .foregroundStyle(Color.appText)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(18)
+                .sleekCard(cornerRadius: 21)
             }
             .buttonStyle(.plain)
         }

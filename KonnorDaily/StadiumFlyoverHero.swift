@@ -23,8 +23,9 @@ struct StadiumFlyoverHero: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
         )
+        .shadow(color: Color.msMaroon.opacity(0.24), radius: 16, x: 0, y: 8)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .accessibilityElement(children: .combine)
@@ -43,6 +44,7 @@ struct StadiumFlyoverHero: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .subtleShimmer()
 
             HStack(alignment: .center, spacing: 5) {
                 scriptLogo(height: 34)
@@ -59,7 +61,15 @@ struct StadiumFlyoverHero: View {
                         chip("\(activeTodayCount) active today", systemImage: "calendar")
                     }
                     if tonightLiveCount > 0 {
-                        chip("\(tonightLiveCount) LIVE", systemImage: "dot.radiowaves.left.and.right")
+                        HStack(spacing: 4) {
+                            PulsingLiveDot(size: 6)
+                            Text("\(tonightLiveCount) LIVE")
+                        }
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.white.opacity(0.16), in: Capsule())
+                        .foregroundStyle(.white)
                     }
                 }
                 .padding(.top, 6)
